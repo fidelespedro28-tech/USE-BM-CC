@@ -1,9 +1,9 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link } from 'react-router-dom';
-import type { Session } from '@supabase/supabase-js';
 import { LogOut, Plus, Save, Trash2 } from 'lucide-react';
+import { useAuth } from '../context/AuthContext';
 import { formatCep, formatCurrency, slugify } from '../lib/format';
-import { isSupabaseConfigured, supabase } from '../lib/supabase';
+import { supabase } from '../lib/supabase';
 import type {
   Category,
   OrderInquiry,
@@ -16,10 +16,7 @@ import type {
 type AdminTab = 'products' | 'categories' | 'settings' | 'inquiries';
 
 export function AdminPage() {
-  const [session, setSession] = useState<Session | null>(null);
-  const [authLoading, setAuthLoading] = useState(true);
-  const [email, setEmail] = useState('');
-  const [password, setPassword] = useState('');
+  const { user, signOut } = useAuth();
   const [tab, setTab] = useState<AdminTab>('products');
   const [feedback, setFeedback] = useState<{ type: 'ok' | 'err'; text: string } | null>(null);
 
@@ -102,39 +99,8 @@ export function AdminPage() {
   }, []);
 
   useEffect(() => {
-    if (!supabase) {
-      setAuthLoading(false);
-      return;
-    }
-
-    supabase.auth.getSession().then(({ data }) => {
-      setSession(data.session);
-      setAuthLoading(false);
-      if (data.session) void loadAdminData();
-    });
-
-    const { data: sub } = supabase.auth.onAuthStateChange((_event, nextSession) => {
-      setSession(nextSession);
-      if (nextSession) void loadAdminData();
-    });
-
-    return () => sub.subscription.unsubscribe();
+    void loadAdminData();
   }, [loadAdminData]);
-
-  const handleLogin = async (e: FormEvent) => {
-    e.preventDefault();
-    if (!supabase) return;
-    setFeedback(null);
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) {
-      notify('err', 'E-mail ou senha inválidos.');
-    }
-  };
-
-  const handleLogout = async () => {
-    if (!supabase) return;
-    await supabase.auth.signOut();
-  };
 
   const resetProductForm = () => {
     setEditingProductId(null);
@@ -168,8 +134,13 @@ export function AdminPage() {
 
   const handleImageUpload = async (file: File) => {
     if (!supabase) return;
-    if (!file.name.toLowerCase().endsWith('.webp')) {
+    const isWebp = file.type === 'image/webp' || file.name.toLowerCase().endsWith('.webp');
+    if (!isWebp) {
       notify('err', 'Envie a imagem do produto em formato WebP (.webp).');
+      return;
+    }
+    if (file.size > 5 * 1024 * 1024) {
+      notify('err', 'A imagem WebP deve ter no máximo 5 MB.');
       return;
     }
     const filePath = `products/${Date.now()}-${slugify(file.name.replace(/\.webp$/i, ''))}.webp`;
@@ -344,92 +315,6 @@ export function AdminPage() {
     void loadAdminData();
   };
 
-  if (!isSupabaseConfigured) {
-    return (
-      <div className="admin-shell">
-        <div className="container" style={{ maxWidth: 560, paddingTop: 48 }}>
-          <div className="admin-panel">
-            <h1 style={{ marginTop: 0 }}>Painel USE BM</h1>
-            <p style={{ color: 'var(--paper-muted)' }}>
-              Configure <code>VITE_SUPABASE_URL</code> e <code>VITE_SUPABASE_ANON_KEY</code> no ambiente para
-              habilitar a autenticação e os dados reais do painel administrativo.
-            </p>
-            <Link to="/" className="btn-ghost">
-              Voltar ao catálogo
-            </Link>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
-  if (authLoading) {
-    return (
-      <div className="admin-shell">
-        <div className="container">Verificando sessão...</div>
-      </div>
-    );
-  }
-
-  if (!session) {
-    return (
-      <div className="admin-shell">
-        <div className="container" style={{ maxWidth: 440, paddingTop: 56 }}>
-          <div className="admin-panel">
-            <h1 style={{ margin: '0 0 8px', fontSize: '1.5rem' }}>Painel Administrativo · USE BM</h1>
-            <p style={{ margin: '0 0 20px', color: 'var(--paper-muted)', fontSize: '0.9rem' }}>
-              Acesso restrito ao proprietário via Supabase Auth.
-            </p>
-
-            {feedback && (
-              <p
-                style={{
-                  padding: '10px 12px',
-                  borderRadius: 10,
-                  border: '1px solid var(--edge-gold)',
-                  fontSize: '0.88rem',
-                }}
-              >
-                {feedback.text}
-              </p>
-            )}
-
-            <form onSubmit={handleLogin} style={{ display: 'grid', gap: 14 }}>
-              <div className="field-group">
-                <label htmlFor="admin-email">E-mail</label>
-                <input
-                  id="admin-email"
-                  type="email"
-                  required
-                  className="field-input"
-                  value={email}
-                  onChange={(e) => setEmail(e.target.value)}
-                />
-              </div>
-              <div className="field-group">
-                <label htmlFor="admin-pass">Senha</label>
-                <input
-                  id="admin-pass"
-                  type="password"
-                  required
-                  className="field-input"
-                  value={password}
-                  onChange={(e) => setPassword(e.target.value)}
-                />
-              </div>
-              <button type="submit" className="btn-brand">
-                Entrar no painel
-              </button>
-              <Link to="/" className="btn-ghost" style={{ justifyContent: 'center' }}>
-                Voltar ao catálogo
-              </Link>
-            </form>
-          </div>
-        </div>
-      </div>
-    );
-  }
-
   return (
     <div className="admin-shell">
       <div className="container" style={{ display: 'grid', gap: 20 }}>
@@ -437,7 +322,7 @@ export function AdminPage() {
           <div>
             <h1 style={{ margin: 0, fontSize: '1.5rem' }}>USE BM · Painel Administrativo</h1>
             <p style={{ margin: '4px 0 0', color: 'var(--paper-muted)', fontSize: '0.86rem' }}>
-              Conectado como {session.user.email}
+              Conectado como {user?.email}
             </p>
           </div>
 
@@ -445,7 +330,7 @@ export function AdminPage() {
             <Link to="/" className="btn-ghost">
               Ver catálogo
             </Link>
-            <button type="button" className="btn-ghost" onClick={handleLogout}>
+            <button type="button" className="btn-ghost" onClick={() => void signOut()}>
               <LogOut size={16} />
               <span>Sair</span>
             </button>

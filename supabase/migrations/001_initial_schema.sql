@@ -99,16 +99,19 @@ alter table public.store_settings enable row level security;
 alter table public.order_inquiries enable row level security;
 
 -- Leitura pública apenas do conteúdo ativo e campos seguros
+drop policy if exists "Public read active categories" on public.categories;
 create policy "Public read active categories"
   on public.categories for select
   to anon, authenticated
   using (active = true);
 
+drop policy if exists "Public read active products" on public.products;
 create policy "Public read active products"
   on public.products for select
   to anon, authenticated
   using (active = true);
 
+drop policy if exists "Public read active variants" on public.product_variants;
 create policy "Public read active variants"
   on public.product_variants for select
   to anon, authenticated
@@ -120,42 +123,49 @@ create policy "Public read active variants"
     )
   );
 
+drop policy if exists "Public read store settings" on public.store_settings;
 create policy "Public read store settings"
   on public.store_settings for select
   to anon, authenticated
   using (id = 1);
 
 -- Público pode registrar apenas uma solicitação inicial (nunca ler solicitações de terceiros)
+drop policy if exists "Public insert order inquiry" on public.order_inquiries;
 create policy "Public insert order inquiry"
   on public.order_inquiries for insert
   to anon, authenticated
   with check (status = 'recebido' and subtotal >= 0);
 
 -- Administração completa apenas para usuário autenticado (proprietário)
+drop policy if exists "Admin manage categories" on public.categories;
 create policy "Admin manage categories"
   on public.categories for all
   to authenticated
   using (true)
   with check (true);
 
+drop policy if exists "Admin manage products" on public.products;
 create policy "Admin manage products"
   on public.products for all
   to authenticated
   using (true)
   with check (true);
 
+drop policy if exists "Admin manage variants" on public.product_variants;
 create policy "Admin manage variants"
   on public.product_variants for all
   to authenticated
   using (true)
   with check (true);
 
+drop policy if exists "Admin manage store settings" on public.store_settings;
 create policy "Admin manage store settings"
   on public.store_settings for all
   to authenticated
   using (true)
   with check (true);
 
+drop policy if exists "Admin manage order inquiries" on public.order_inquiries;
 create policy "Admin manage order inquiries"
   on public.order_inquiries for all
   to authenticated
@@ -167,16 +177,19 @@ insert into storage.buckets (id, name, public)
 values ('product-images', 'product-images', true)
 on conflict (id) do nothing;
 
+drop policy if exists "Public read product images" on storage.objects;
 create policy "Public read product images"
   on storage.objects for select
   to anon, authenticated
   using (bucket_id = 'product-images');
 
+drop policy if exists "Authenticated upload product images" on storage.objects;
 create policy "Authenticated upload product images"
   on storage.objects for insert
   to authenticated
   with check (bucket_id = 'product-images');
 
+drop policy if exists "Authenticated delete product images" on storage.objects;
 create policy "Authenticated delete product images"
   on storage.objects for delete
   to authenticated

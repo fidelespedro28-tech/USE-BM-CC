@@ -4,6 +4,7 @@ tsconfig.tsbuildinfo
 .env
 .env.local
 .env.*.local
+supabase/.temp/
 
 # Segundo Cérebro e skills locais (não fazem parte do deploy do catálogo)
 SEGUNDO CEREBRO/
