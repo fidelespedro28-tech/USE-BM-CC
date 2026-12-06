@@ -10,6 +10,7 @@ interface CatalogSectionProps {
   error: string | null;
   whatsappUrl: string;
   isSupabaseConfigured: boolean;
+  isDemoMode?: boolean;
   onSelectProduct: (product: Product) => void;
 }
 
@@ -20,10 +21,16 @@ export function CatalogSection({
   error,
   whatsappUrl,
   isSupabaseConfigured,
+  isDemoMode = false,
   onSelectProduct,
 }: CatalogSectionProps) {
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [searchTerm, setSearchTerm] = useState('');
+
+  const categoryMap = useMemo(
+    () => new Map(categories.map((c) => [c.id, c.name])),
+    [categories]
+  );
 
   const filteredProducts = useMemo(() => {
     return products.filter((p) => {
@@ -36,15 +43,22 @@ export function CatalogSection({
   }, [products, selectedCategory, searchTerm]);
 
   return (
-    <section id="catalogo" className="section">
+    <section id="catalogo" className="section section--catalog">
       <div className="container">
         <div className="section-head">
-          <p className="section-head__eyebrow">Catálogo</p>
-          <h2 className="section-head__title">Peças disponíveis na loja</h2>
+          <p className="section-head__eyebrow">Curadoria USE BM</p>
+          <h2 className="section-head__title">Peças disponíveis no catálogo</h2>
           <p className="section-head__desc">
-            Escolha os modelos, selecione tamanho e cor disponíveis e monte seu pedido para enviar no WhatsApp.
+            Selecione o modelo, confira os tamanhos disponíveis e monte seu pedido para atendimento direto no WhatsApp.
           </p>
         </div>
+
+        {isDemoMode && (
+          <div className="demo-banner" role="status">
+            <strong>MODO DEMONSTRAÇÃO (DESENVOLVIMENTO)</strong> — Produtos e valores abaixo são apenas para teste de
+            layout e não aparecem na versão publicada.
+          </div>
+        )}
 
         {loading && (
           <div className="state-surface">
@@ -73,7 +87,7 @@ export function CatalogSection({
             <p>
               {isSupabaseConfigured
                 ? 'Ainda não há peças publicadas no painel administrativo. Fale com a USE BM no WhatsApp para consultar disponibilidade.'
-                : 'As variáveis do Supabase ainda não foram configuradas neste ambiente. Você pode falar diretamente com a loja pelo WhatsApp.'}
+                : 'Nenhuma peça publicada neste ambiente ainda. Você pode falar diretamente com a loja pelo WhatsApp.'}
             </p>
             <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" className="btn-brand">
               Consultar no WhatsApp
@@ -83,14 +97,14 @@ export function CatalogSection({
 
         {!loading && !error && products.length > 0 && (
           <>
-            {(categories.length > 0 || products.length > 4) && (
+            {(categories.length > 0 || products.length > 3) && (
               <div className="catalog-controls">
-                {products.length > 4 && (
+                {products.length > 3 && (
                   <label className="catalog-search" aria-label="Buscar peças">
                     <Search size={16} />
                     <input
                       type="search"
-                      placeholder="Buscar por nome ou modelo..."
+                      placeholder="Buscar por peça ou modelo..."
                       value={searchTerm}
                       onChange={(e) => setSearchTerm(e.target.value)}
                     />
@@ -139,11 +153,17 @@ export function CatalogSection({
             ) : (
               <div className="product-grid">
                 {filteredProducts.map((product) => {
-                  const totalStock = (product.variants ?? []).reduce((sum, v) => sum + v.stock, 0);
+                  const variants = product.variants ?? [];
+                  const totalStock = variants.reduce((sum, v) => sum + v.stock, 0);
                   const displayPrice = product.promo_price ?? product.price;
+                  const categoryLabel = product.category_id ? categoryMap.get(product.category_id) : undefined;
+                  const availableSizes = Array.from(
+                    new Set(variants.filter((v) => v.stock > 0 && v.size).map((v) => v.size))
+                  );
+
                   return (
                     <article key={product.id} className="product-card">
-                      <div className="product-card__media">
+                      <div className="product-card__media" onClick={() => onSelectProduct(product)}>
                         {product.image_url ? (
                           <img
                             src={product.image_url}
@@ -153,11 +173,14 @@ export function CatalogSection({
                             height={500}
                           />
                         ) : (
-                          <div className="product-card__placeholder">Sem imagem</div>
+                          <div className="product-card__placeholder">
+                            <span>USE BM</span>
+                          </div>
                         )}
                       </div>
 
                       <div className="product-card__body">
+                        {categoryLabel && <span className="product-card__cat">{categoryLabel}</span>}
                         <h3 className="product-card__title">{product.name}</h3>
 
                         <div className="product-card__prices">
@@ -167,12 +190,22 @@ export function CatalogSection({
                           )}
                         </div>
 
+                        {availableSizes.length > 0 && (
+                          <div className="product-card__sizes" aria-label="Tamanhos disponíveis">
+                            {availableSizes.map((size) => (
+                              <span key={size} className="product-card__size-chip">
+                                {size}
+                              </span>
+                            ))}
+                          </div>
+                        )}
+
                         <button
                           type="button"
                           className="product-card__cta"
                           onClick={() => onSelectProduct(product)}
                         >
-                          {totalStock > 0 ? 'Escolher variação' : 'Ver detalhes'}
+                          {totalStock > 0 ? 'Selecionar tamanho' : 'Ver detalhes'}
                         </button>
                       </div>
                     </article>

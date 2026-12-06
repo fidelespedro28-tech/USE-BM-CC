@@ -11,26 +11,32 @@ import { useStoreData } from '../hooks/useStoreData';
 import type { Product } from '../types/catalog';
 
 export function CatalogPage() {
-  const { categories, products, settings, loading, error, isSupabaseConfigured } = useStoreData();
+  const { categories, products, settings, loading, error, isDemoMode, isSupabaseConfigured } = useStoreData();
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
 
   useEffect(() => {
-    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    if (prefersReduced || !rootRef.current) return;
+    try {
+      const prefersReduced =
+        typeof window.matchMedia === 'function' &&
+        window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+      if (prefersReduced || !rootRef.current) return;
 
-    const ctx = gsap.context(() => {
-      gsap.from('.hero__stack > *', {
-        y: 18,
-        opacity: 0,
-        duration: 0.65,
-        stagger: 0.08,
-        ease: 'power2.out',
-        clearProps: 'transform,opacity',
-      });
-    }, rootRef);
+      const ctx = gsap.context(() => {
+        gsap.from('.hero__stack > *', {
+          y: 18,
+          opacity: 0,
+          duration: 0.65,
+          stagger: 0.08,
+          ease: 'power2.out',
+          clearProps: 'transform,opacity',
+        });
+      }, rootRef);
 
-    return () => ctx.revert();
+      return () => ctx.revert();
+    } catch {
+      // Mantém o conteúdo visível caso a animação falhe
+    }
   }, []);
 
   return (
@@ -45,6 +51,7 @@ export function CatalogPage() {
           error={error}
           whatsappUrl={settings.whatsapp_url}
           isSupabaseConfigured={isSupabaseConfigured}
+          isDemoMode={isDemoMode}
           onSelectProduct={setSelectedProduct}
         />
         <FaqAndFooter settings={settings} />

@@ -17,15 +17,27 @@ export function useStoreData() {
   const [settings, setSettings] = useState<StoreSettings>(DEFAULT_SETTINGS);
   const [loading, setLoading] = useState<boolean>(true);
   const [error, setError] = useState<string | null>(null);
+  const [isDemoMode, setIsDemoMode] = useState<boolean>(false);
 
   const loadData = useCallback(async () => {
     if (!isSupabaseConfigured || !supabase) {
+      if (import.meta.env.DEV) {
+        const demo = await import('../data/devDemo');
+        setCategories(demo.DEV_DEMO_CATEGORIES);
+        setProducts(demo.DEV_DEMO_PRODUCTS);
+        setIsDemoMode(true);
+      } else {
+        setCategories([]);
+        setProducts([]);
+        setIsDemoMode(false);
+      }
       setLoading(false);
       return;
     }
 
     setLoading(true);
     setError(null);
+    setIsDemoMode(false);
 
     const timeoutId = window.setTimeout(() => {
       setLoading(false);
@@ -87,6 +99,7 @@ export function useStoreData() {
     settings,
     loading,
     error,
+    isDemoMode,
     reload: loadData,
     isSupabaseConfigured,
   };
