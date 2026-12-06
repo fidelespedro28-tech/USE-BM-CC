@@ -1,5 +1,6 @@
+import type { CSSProperties } from 'react';
 import { Link } from 'react-router-dom';
-import { MapPin, Truck } from 'lucide-react';
+import { MapPin, MessageCircle, ShoppingBag, Truck } from 'lucide-react';
 import type { StoreSettings } from '../types/catalog';
 
 const FAQ_ITEMS = [
@@ -9,11 +10,11 @@ const FAQ_ITEMS = [
   },
   {
     q: 'Vocês enviam para fora de Tocantinópolis?',
-    a: 'Sim. A USE BM fica em Tocantinópolis - TO e envia para todo o Brasil.',
+    a: 'Sim. A USE BM atende em Tocantinópolis - TO e envia para todo o Brasil.',
   },
   {
     q: 'O valor do frete já é calculado na hora?',
-    a: 'Quando a cotação automática estiver configurada para as peças do seu pedido, o valor aparece antes de abrir o WhatsApp. Caso contrário, você envia o pedido normalmente e consulta o frete direto com a loja.',
+    a: 'Quando a cotação automática estiver configurada para as peças do seu pedido, o valor aparece após informar o CEP. Caso contrário, você envia o pedido normalmente e consulta o frete direto com a loja.',
   },
   {
     q: 'Adicionar ao pedido reserva a peça no estoque?',
@@ -24,35 +25,36 @@ const FAQ_ITEMS = [
 export function FaqAndFooter({ settings }: { settings: StoreSettings }) {
   return (
     <>
-      <section id="envio" className="section section--alt">
+      <section id="como-funciona" className="section section--alt">
         <div className="container">
           <div className="section-head">
-            <p className="section-head__eyebrow">Atendimento e Envio</p>
-            <h2 className="section-head__title">Da loja direto para todo o Brasil</h2>
+            <p className="section-head__eyebrow">Como funciona</p>
+            <h2 className="section-head__title">Do catálogo ao seu endereço em 3 passos</h2>
             <p className="section-head__desc">
-              Atendimento direto pelo WhatsApp para tirar dúvidas de caimento, confirmar variações e fechar o envio.
+              Sem cadastro demorado: monte seu pedido aqui e finalize o atendimento direto com a loja.
             </p>
           </div>
 
-          <div
-            style={{
-              width: 'min(100%, 760px)',
-              margin: '0 auto',
-              display: 'grid',
-              gridTemplateColumns: 'repeat(auto-fit, minmax(240px, 1fr))',
-              gap: 16,
-            }}
-          >
-            <div className="state-surface" style={{ textAlign: 'left', padding: 24 }}>
-              <MapPin size={20} color="var(--brand-300)" />
-              <h3 style={{ marginTop: 12 }}>Tocantinópolis - TO</h3>
-              <p style={{ margin: 0 }}>Loja física de moda masculina no varejo.</p>
+          <div className="steps-stack">
+            <div className="step-item step-stack-card" style={{ '--stack-index': 0 } as CSSProperties}>
+              <span className="step-item__num">01</span>
+              <ShoppingBag size={18} color="var(--brand-300)" />
+              <h3>Escolha as peças</h3>
+              <p>Selecione modelo, tamanho e cor disponíveis no catálogo.</p>
             </div>
 
-            <div className="state-surface" style={{ textAlign: 'left', padding: 24 }}>
-              <Truck size={20} color="var(--brand-300)" />
-              <h3 style={{ marginTop: 12 }}>Envio nacional</h3>
-              <p style={{ margin: 0 }}>Enviamos para todo o Brasil com consulta de frete no pedido ou via WhatsApp.</p>
+            <div className="step-item step-stack-card" style={{ '--stack-index': 1 } as CSSProperties}>
+              <span className="step-item__num">02</span>
+              <Truck size={18} color="var(--brand-300)" />
+              <h3>Consulte o frete</h3>
+              <p>Informe seu CEP no pedido para consultar envio quando disponível.</p>
+            </div>
+
+            <div className="step-item step-stack-card" style={{ '--stack-index': 2 } as CSSProperties}>
+              <span className="step-item__num">03</span>
+              <MessageCircle size={18} color="var(--brand-300)" />
+              <h3>Confirme no WhatsApp</h3>
+              <p>Envie o resumo pronto para a USE BM confirmar disponibilidade e envio.</p>
             </div>
           </div>
         </div>
@@ -76,10 +78,13 @@ export function FaqAndFooter({ settings }: { settings: StoreSettings }) {
         </div>
       </section>
 
-      <footer className="footer">
+      <footer id="contato" className="footer">
         <div className="container">
-          <strong style={{ letterSpacing: '0.12em' }}>{settings.store_name}</strong>
-          <p style={{ margin: '6px 0 0' }}>BM | Moda Masculina · Tocantinópolis - TO · Enviamos para todo o Brasil</p>
+          <strong style={{ letterSpacing: '0.14em', fontSize: '1rem' }}>{settings.store_name}</strong>
+          <p style={{ margin: '8px 0 0', display: 'inline-flex', alignItems: 'center', gap: 6, justifyContent: 'center' }}>
+            <MapPin size={14} color="var(--brand-300)" />
+            <span>BM | Moda Masculina · Tocantinópolis - TO · Enviamos para todo o Brasil</span>
+          </p>
 
           <div className="footer__links">
             <a

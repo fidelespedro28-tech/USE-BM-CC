@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
+import { ScrollTrigger } from 'gsap/ScrollTrigger';
 import { CartDrawer } from '../components/CartDrawer';
 import { CatalogSection } from '../components/CatalogSection';
 import { FaqAndFooter } from '../components/FaqAndFooter';
@@ -9,6 +10,8 @@ import { ProductModal } from '../components/ProductModal';
 import { WhatsAppFloat } from '../components/WhatsAppFloat';
 import { useStoreData } from '../hooks/useStoreData';
 import type { Product } from '../types/catalog';
+
+gsap.registerPlugin(ScrollTrigger);
 
 export function CatalogPage() {
   const { categories, products, settings, loading, error, isDemoMode, isSupabaseConfigured } = useStoreData();
@@ -31,6 +34,23 @@ export function CatalogPage() {
           ease: 'power2.out',
           clearProps: 'transform,opacity',
         });
+
+        const stackCards = gsap.utils.toArray<HTMLElement>('.step-stack-card');
+        stackCards.forEach((card, index) => {
+          if (index < stackCards.length - 1) {
+            gsap.to(card, {
+              scale: 0.96,
+              opacity: 0.72,
+              ease: 'none',
+              scrollTrigger: {
+                trigger: stackCards[index + 1],
+                start: 'top 72%',
+                end: 'top 32%',
+                scrub: true,
+              },
+            });
+          }
+        });
       }, rootRef);
 
       return () => ctx.revert();
@@ -41,7 +61,7 @@ export function CatalogPage() {
 
   return (
     <div ref={rootRef} className="field">
-      <Navbar storeName={settings.store_name} />
+      <Navbar storeName={settings.store_name} whatsappUrl={settings.whatsapp_url} />
       <main>
         <Hero whatsappUrl={settings.whatsapp_url} />
         <CatalogSection
