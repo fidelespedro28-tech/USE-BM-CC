@@ -35,22 +35,34 @@ export function CatalogPage() {
           clearProps: 'transform,opacity',
         });
 
-        const stackCards = gsap.utils.toArray<HTMLElement>('.step-stack-card');
-        stackCards.forEach((card, index) => {
-          if (index < stackCards.length - 1) {
-            gsap.to(card, {
-              scale: 0.96,
-              opacity: 0.72,
-              ease: 'none',
-              scrollTrigger: {
-                trigger: stackCards[index + 1],
-                start: 'top 72%',
-                end: 'top 32%',
-                scrub: true,
-              },
-            });
-          }
-        });
+        const isDesktop =
+          typeof window.matchMedia === 'function' &&
+          window.matchMedia('(min-width: 641px)').matches;
+
+        if (isDesktop) {
+          const stackCards = gsap.utils.toArray<HTMLElement>('.step-stack-card');
+          stackCards.forEach((card, index) => {
+            const nextCard = stackCards[index + 1];
+            if (!nextCard) return;
+
+            gsap.fromTo(
+              card,
+              { scale: 1, opacity: 1 },
+              {
+                scale: 0.95 + index * 0.02,
+                opacity: 0.82,
+                ease: 'none',
+                scrollTrigger: {
+                  trigger: nextCard,
+                  start: 'top 80%',
+                  end: 'top 22%',
+                  scrub: true,
+                  invalidateOnRefresh: true,
+                },
+              }
+            );
+          });
+        }
       }, rootRef);
 
       return () => ctx.revert();

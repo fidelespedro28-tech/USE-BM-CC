@@ -18,8 +18,8 @@ export function Hero({ whatsappUrl }: { whatsappUrl: string }) {
     const nx = (e.clientX - rect.left) / rect.width - 0.5;
     const ny = (e.clientY - rect.top) / rect.height - 0.5;
 
-    stageRef.current.style.setProperty('--rx', `${(-ny * 8).toFixed(2)}deg`);
-    stageRef.current.style.setProperty('--ry', `${(nx * 10).toFixed(2)}deg`);
+    stageRef.current.style.setProperty('--rx', `${(-ny * 7).toFixed(2)}deg`);
+    stageRef.current.style.setProperty('--ry', `${(nx * 9).toFixed(2)}deg`);
   };
 
   const handlePointerLeave = () => {
@@ -35,28 +35,30 @@ export function Hero({ whatsappUrl }: { whatsappUrl: string }) {
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
     >
+      <div className="hero__3d-backdrop" aria-hidden="true">
+        <div className="hero__plane hero__plane--back" />
+        <div className="hero__plane hero__plane--mid" />
+        <div className="hero__plane hero__plane--front" />
+      </div>
+
       <div className="hero__watermark" aria-hidden="true">
         USE BM
       </div>
-      <div className="hero__glow" aria-hidden="true" />
 
       <div className="hero__stack">
         <div ref={stageRef} className="hero__3d-stage">
           <div className="hero__3d-ring hero__3d-ring--outer" aria-hidden="true" />
           <div className="hero__3d-ring hero__3d-ring--inner" aria-hidden="true" />
-          <img
-            src="/logo-use-bm.jpg"
-            alt="USE BM — Moda Masculina"
-            className="hero__logo"
-            width={120}
-            height={120}
-          />
+          <div className="hero__monogram" aria-label="USE BM">
+            <span>USE</span>
+            <strong>BM</strong>
+          </div>
         </div>
 
         <p className="hero__eyebrow">BM | Moda Masculina · Varejo</p>
 
         <h1 className="hero__title">
-          Vestindo de acordo com <span>seu estilo.</span>
+          Presença masculina em <span>cada escolha.</span>
         </h1>
 
         <p className="hero__sub">
