@@ -27,6 +27,11 @@ export function useStoreData() {
     setLoading(true);
     setError(null);
 
+    const timeoutId = window.setTimeout(() => {
+      setLoading(false);
+      setError('Tempo esgotado ao carregar o catálogo. Verifique sua conexão e tente novamente.');
+    }, 12000);
+
     try {
       const [catRes, prodRes, varRes, setRes] = await Promise.all([
         supabase.from('categories').select('*').eq('active', true).order('sort_order', { ascending: true }),
@@ -34,6 +39,8 @@ export function useStoreData() {
         supabase.from('product_variants').select('*').eq('active', true),
         supabase.from('store_settings').select('*').eq('id', 1).maybeSingle(),
       ]);
+
+      window.clearTimeout(timeoutId);
 
       if (catRes.error) throw catRes.error;
       if (prodRes.error) throw prodRes.error;
@@ -62,8 +69,10 @@ export function useStoreData() {
         });
       }
     } catch {
+      window.clearTimeout(timeoutId);
       setError('Não foi possível carregar o catálogo no momento.');
     } finally {
+      window.clearTimeout(timeoutId);
       setLoading(false);
     }
   }, []);
