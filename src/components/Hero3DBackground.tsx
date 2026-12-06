@@ -109,7 +109,7 @@ export function Hero3DBackground() {
         const lineMat = new THREE.LineBasicMaterial({
           vertexColors: true,
           transparent: true,
-          opacity: 0.42,
+          opacity: 0.65,
         });
         const webLines = new THREE.LineSegments(lineGeo, lineMat);
         webGroup.add(webLines);
@@ -122,10 +122,10 @@ export function Hero3DBackground() {
         nodeGeo.setAttribute('color', new THREE.BufferAttribute(nodeColors, 3));
 
         const nodeMat = new THREE.PointsMaterial({
-          size: isMobile ? 0.045 : 0.042,
+          size: isMobile ? 0.058 : 0.054,
           vertexColors: true,
           transparent: true,
-          opacity: 0.78,
+          opacity: 0.88,
         });
         const webNodes = new THREE.Points(nodeGeo, nodeMat);
         webGroup.add(webNodes);
