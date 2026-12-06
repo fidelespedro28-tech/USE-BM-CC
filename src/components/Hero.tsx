@@ -1,5 +1,6 @@
 import { useRef, type PointerEvent } from 'react';
 import { ArrowDown } from 'lucide-react';
+import { Hero3DBackground } from './Hero3DBackground';
 
 export function Hero({ whatsappUrl }: { whatsappUrl: string }) {
   const stageRef = useRef<HTMLDivElement>(null);
@@ -35,15 +36,8 @@ export function Hero({ whatsappUrl }: { whatsappUrl: string }) {
       onPointerMove={handlePointerMove}
       onPointerLeave={handlePointerLeave}
     >
-      <div className="hero__3d-backdrop" aria-hidden="true">
-        <div className="hero__plane hero__plane--back" />
-        <div className="hero__plane hero__plane--mid" />
-        <div className="hero__plane hero__plane--front" />
-      </div>
-
-      <div className="hero__watermark" aria-hidden="true">
-        USE BM
-      </div>
+      <Hero3DBackground />
+      <div className="hero__contrast-veil" aria-hidden="true" />
 
       <div className="hero__stack">
         <div ref={stageRef} className="hero__3d-stage">
