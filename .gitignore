@@ -1,0 +1,37 @@
+node_modules/
+dist/
+tsconfig.tsbuildinfo
+.env
+.env.local
+.env.*.local
+
+# Segundo Cérebro e skills locais (não fazem parte do deploy do catálogo)
+SEGUNDO CEREBRO/
+canva-skills-main/
+claude-frontend-skills-main/
+claude-skills-main/
+design-dna-main/
+freeradius-server-master/
+frontend-design-main/
+google-fonts-skill-main/
+GSAP-master/
+huashu-art-motion-main/
+humanizer-pt-br-main/
+javascript-animation-skills-main/
+motion-design-skill-main/
+nano-banana-skills-main/
+strix-main/
+threejs-skills-main/
+11-shell-canonico-kyon.md
+14-licoes-do-cliente (1).md
+15-regra-anatomia-livre (1).md
+16-regra-visual-paleta-e-acabamento.md
+19-regra-tipografia-uncut.md
+21-regra-hero-presenca-e-fonte-por-nicho.md
+comopensarnacopy.md
+copy-site-redirector-skill (1) (2).md
+cybersecurityskill.md
+dna_design_e_moldes.md
+historicoclaude.md
+historicogpt.md
+modulo-E-velocidade-executor (1).md

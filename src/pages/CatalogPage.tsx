@@ -1,0 +1,61 @@
+import { useEffect, useRef, useState } from 'react';
+import gsap from 'gsap';
+import { CartDrawer } from '../components/CartDrawer';
+import { CatalogSection } from '../components/CatalogSection';
+import { FaqAndFooter } from '../components/FaqAndFooter';
+import { Hero } from '../components/Hero';
+import { Navbar } from '../components/Navbar';
+import { ProductModal } from '../components/ProductModal';
+import { WhatsAppFloat } from '../components/WhatsAppFloat';
+import { useStoreData } from '../hooks/useStoreData';
+import type { Product } from '../types/catalog';
+
+export function CatalogPage() {
+  const { categories, products, settings, loading, error, isSupabaseConfigured } = useStoreData();
+  const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
+  const rootRef = useRef<HTMLDivElement>(null);
+
+  useEffect(() => {
+    const prefersReduced = window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    if (prefersReduced || !rootRef.current) return;
+
+    const ctx = gsap.context(() => {
+      gsap.from('.hero__stack > *', {
+        y: 18,
+        opacity: 0,
+        duration: 0.65,
+        stagger: 0.08,
+        ease: 'power2.out',
+        clearProps: 'transform,opacity',
+      });
+    }, rootRef);
+
+    return () => ctx.revert();
+  }, []);
+
+  return (
+    <div ref={rootRef} className="field">
+      <Navbar storeName={settings.store_name} />
+      <main>
+        <Hero whatsappUrl={settings.whatsapp_url} />
+        <CatalogSection
+          categories={categories}
+          products={products}
+          loading={loading}
+          error={error}
+          whatsappUrl={settings.whatsapp_url}
+          isSupabaseConfigured={isSupabaseConfigured}
+          onSelectProduct={setSelectedProduct}
+        />
+        <FaqAndFooter settings={settings} />
+      </main>
+
+      {selectedProduct && (
+        <ProductModal product={selectedProduct} onClose={() => setSelectedProduct(null)} />
+      )}
+
+      <CartDrawer settings={settings} />
+      <WhatsAppFloat whatsappUrl={settings.whatsapp_url} />
+    </div>
+  );
+}
