@@ -100,13 +100,14 @@ export function CartDrawer({ settings }: CartDrawerProps) {
 
     if (selectedQuote) {
       lines.push(
-        `Frete cotado (${selectedQuote.company} - ${selectedQuote.name}): ${formatCurrency(
+        `Frete cotado (${[selectedQuote.company, selectedQuote.name].filter(Boolean).join(' - ')}): ${formatCurrency(
           selectedQuote.price
         )} (${selectedQuote.deliveryDays} dias úteis)`
       );
       lines.push(`Total estimado: ${formatCurrency(subtotal + selectedQuote.price)}`);
     } else {
-      lines.push('Frete: a confirmar com a loja');
+      lines.push('Frete a confirmar com a loja');
+      lines.push(`Total estimado das peças: ${formatCurrency(subtotal)}`);
     }
 
     if (customerNote.trim()) {
@@ -127,14 +128,23 @@ export function CartDrawer({ settings }: CartDrawerProps) {
     }
   };
 
-  const handleOpenWhatsApp = async () => {
+  const handleOpenWhatsApp = () => {
     const summary = buildOrderSummary();
+    const targetUrl = hasDirectWaNumber
+      ? `https://wa.me/${cleanWaNumber}?text=${encodeURIComponent(summary)}`
+      : settings.whatsapp_url;
 
-    try {
-      await navigator.clipboard.writeText(summary);
-      setCopied(true);
-    } catch {
-      // Silencioso caso clipboard não seja permitido
+    // Abre sincronamente no clique do usuário para evitar bloqueio de pop-up em mobile/desktop
+    window.open(targetUrl, '_blank', 'noopener,noreferrer');
+
+    if (typeof navigator !== 'undefined' && navigator.clipboard?.writeText) {
+      void navigator.clipboard
+        .writeText(summary)
+        .then(() => {
+          setCopied(true);
+          window.setTimeout(() => setCopied(false), 2500);
+        })
+        .catch(() => undefined);
     }
 
     // Registra solicitação inicial via Edge Function autoritativa (NÃO confirma venda e NÃO baixa estoque)
@@ -152,12 +162,6 @@ export function CartDrawer({ settings }: CartDrawerProps) {
         },
       });
     }
-
-    const targetUrl = hasDirectWaNumber
-      ? `https://wa.me/${cleanWaNumber}?text=${encodeURIComponent(summary)}`
-      : settings.whatsapp_url;
-
-    window.open(targetUrl, '_blank', 'noopener,noreferrer');
   };
 
   return (
