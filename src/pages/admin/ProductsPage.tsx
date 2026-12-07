@@ -216,91 +216,76 @@ export function ProductsPage() {
             </Link>
           </div>
         ) : (
-          <div className="adm-table-wrap">
-            <table className="adm-table">
-              <thead>
-                <tr>
-                  <th>Peça</th>
-                  <th>Categoria</th>
-                  <th>Preço</th>
-                  <th>Custo</th>
-                  <th>Estoque total</th>
-                  <th>Status</th>
-                  <th>Ações</th>
-                </tr>
-              </thead>
-              <tbody>
-                {filteredProducts.map((p) => {
-                  const totalStock = (p.variants ?? []).reduce((acc, v) => acc + v.stock, 0);
-                  const cost = costsMap.get(p.id) ?? 0;
-                  return (
-                    <tr key={p.id}>
-                      <td data-label="Peça">
-                        <div style={{ display: 'flex', alignItems: 'center', gap: 10 }}>
-                          {p.image_url ? (
-                            <img
-                              src={p.image_url}
-                              alt={p.name}
-                              width={40}
-                              height={48}
-                              style={{ borderRadius: 8, objectFit: 'cover' }}
-                            />
-                          ) : null}
-                          <div>
-                            <strong>{p.name}</strong>
-                            <div style={{ fontSize: '0.78rem', color: 'var(--paper-subtle)' }}>
-                              {(p.variants ?? []).length} variações
-                            </div>
-                          </div>
-                        </div>
-                      </td>
-                      <td data-label="Categoria">{(p.category_id && categoryNameMap.get(p.category_id)) || '—'}</td>
-                      <td data-label="Preço">
-                        <strong style={{ color: 'var(--brand-300)' }}>
-                          {formatCurrency(p.promo_price ?? p.price)}
-                        </strong>
-                        {p.promo_price !== null && p.promo_price < p.price && (
-                          <div style={{ fontSize: '0.76rem', color: 'var(--paper-subtle)', textDecoration: 'line-through' }}>
-                            {formatCurrency(p.price)}
-                          </div>
-                        )}
-                      </td>
-                      <td data-label="Custo">{formatCurrency(cost)}</td>
-                      <td data-label="Estoque">{totalStock} un.</td>
-                      <td data-label="Status">
+          <div className="adm-product-grid">
+            {filteredProducts.map((p) => {
+              const totalStock = (p.variants ?? []).reduce((acc, v) => acc + v.stock, 0);
+              const cost = costsMap.get(p.id) ?? 0;
+              const categoryName = (p.category_id && categoryNameMap.get(p.category_id)) || 'Sem categoria';
+              return (
+                <article key={p.id} className="adm-product-card">
+                  <div className="adm-product-card__head">
+                    {p.image_url ? (
+                      <img
+                        src={p.image_url}
+                        alt={p.name}
+                        className="adm-product-card__thumb"
+                        width={44}
+                        height={54}
+                      />
+                    ) : (
+                      <div className="adm-product-card__thumb adm-product-card__thumb--empty" aria-hidden="true">
+                        BM
+                      </div>
+                    )}
+
+                    <div className="adm-product-card__info">
+                      <div className="adm-product-card__top">
+                        <span className="adm-product-card__cat">{categoryName}</span>
                         <span className={`adm-status ${p.active ? 'adm-status--ok' : 'adm-status--off'}`}>
                           {p.active ? 'Ativo' : 'Inativo'}
                         </span>
-                      </td>
-                      <td data-label="Ações">
-                        <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                          <Link to={`/admin/produtos/${p.id}`} className="btn-ghost" style={{ minHeight: 34, padding: '0 12px' }}>
-                            Editar
-                          </Link>
-                          <button
-                            type="button"
-                            className="btn-ghost"
-                            style={{ minHeight: 34, padding: '0 12px' }}
-                            onClick={() => void handleToggleProduct(p)}
-                          >
-                            {p.active ? 'Desativar' : 'Ativar'}
-                          </button>
-                          <button
-                            type="button"
-                            className="btn-ghost"
-                            style={{ minHeight: 34, padding: '0 10px' }}
-                            onClick={() => void handleDeleteProduct(p)}
-                            aria-label={`Excluir ${p.name}`}
-                          >
-                            <Trash2 size={14} />
-                          </button>
-                        </div>
-                      </td>
-                    </tr>
-                  );
-                })}
-              </tbody>
-            </table>
+                      </div>
+                      <h3 className="adm-product-card__title">{p.name}</h3>
+                    </div>
+                  </div>
+
+                  <div className="adm-product-card__meta">
+                    <div>
+                      <strong className="adm-gold">{formatCurrency(p.promo_price ?? p.price)}</strong>
+                      {p.promo_price !== null && p.promo_price < p.price && (
+                        <span className="adm-product-card__old">{formatCurrency(p.price)}</span>
+                      )}
+                      <span className="adm-product-card__sub">Custo {formatCurrency(cost)}</span>
+                    </div>
+                    <div className="adm-product-card__stock">
+                      <strong>{totalStock} un.</strong>
+                      <span className="adm-product-card__sub">{(p.variants ?? []).length} var.</span>
+                    </div>
+                  </div>
+
+                  <div className="adm-product-card__actions">
+                    <Link to={`/admin/produtos/${p.id}`} className="btn-ghost adm-product-card__btn">
+                      Editar
+                    </Link>
+                    <button
+                      type="button"
+                      className="btn-ghost adm-product-card__btn"
+                      onClick={() => void handleToggleProduct(p)}
+                    >
+                      {p.active ? 'Desativar' : 'Ativar'}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-ghost adm-product-card__del"
+                      onClick={() => void handleDeleteProduct(p)}
+                      aria-label={`Excluir ${p.name}`}
+                    >
+                      <Trash2 size={14} />
+                    </button>
+                  </div>
+                </article>
+              );
+            })}
           </div>
         )}
       </div>

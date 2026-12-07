@@ -1762,6 +1762,127 @@ a {
   justify-items: center;
 }
 
+.adm-product-grid {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(235px, 1fr));
+  gap: 12px;
+  min-width: 0;
+}
+
+.adm-product-card {
+  display: grid;
+  gap: 10px;
+  padding: 12px;
+  border-radius: 14px;
+  border: 1px solid var(--edge);
+  background: rgba(255, 255, 255, 0.02);
+  min-width: 0;
+}
+
+.adm-product-card__head {
+  display: flex;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+}
+
+.adm-product-card__thumb {
+  width: 44px;
+  height: 54px;
+  border-radius: 8px;
+  object-fit: cover;
+  flex-shrink: 0;
+  border: 1px solid var(--edge);
+}
+
+.adm-product-card__thumb--empty {
+  display: grid;
+  place-items: center;
+  background: #08080b;
+  color: var(--paper-subtle);
+  font-size: 0.68rem;
+  font-weight: 700;
+  letter-spacing: 0.08em;
+}
+
+.adm-product-card__info {
+  flex: 1;
+  min-width: 0;
+  display: grid;
+  gap: 4px;
+}
+
+.adm-product-card__top {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 6px;
+  flex-wrap: wrap;
+}
+
+.adm-product-card__cat {
+  font-size: 0.7rem;
+  text-transform: uppercase;
+  letter-spacing: 0.08em;
+  color: var(--paper-subtle);
+}
+
+.adm-product-card__title {
+  margin: 0;
+  font-size: 0.92rem;
+  line-height: 1.25;
+  overflow-wrap: anywhere;
+}
+
+.adm-product-card__meta {
+  display: flex;
+  justify-content: space-between;
+  align-items: flex-end;
+  gap: 8px;
+  padding-top: 8px;
+  border-top: 1px solid rgba(250, 250, 250, 0.06);
+  font-size: 0.86rem;
+}
+
+.adm-product-card__old {
+  margin-left: 6px;
+  font-size: 0.74rem;
+  color: var(--paper-subtle);
+  text-decoration: line-through;
+}
+
+.adm-product-card__sub {
+  display: block;
+  font-size: 0.74rem;
+  color: var(--paper-subtle);
+}
+
+.adm-product-card__stock {
+  text-align: right;
+  flex-shrink: 0;
+}
+
+.adm-product-card__actions {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 6px;
+}
+
+.adm-product-card__btn {
+  flex: 1 1 auto;
+  min-height: 36px;
+  padding: 0 10px;
+  font-size: 0.8rem;
+  justify-content: center;
+}
+
+.adm-product-card__del {
+  min-height: 36px;
+  min-width: 36px;
+  padding: 0 10px;
+  justify-content: center;
+}
+
 .adm-table-wrap {
   width: 100%;
   overflow-x: auto;
@@ -1895,7 +2016,8 @@ a {
 }
 
 @media (max-width: 639px) {
-  .admin-form-grid {
+  .admin-form-grid,
+  .adm-product-grid {
     grid-template-columns: 1fr;
   }
   .admin-panel {
