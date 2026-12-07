@@ -1,20 +1,27 @@
-import { useEffect, useRef, useState } from 'react';
+import { Suspense, lazy, useEffect, useRef, useState } from 'react';
 import gsap from 'gsap';
 import { ScrollTrigger } from 'gsap/ScrollTrigger';
-import { CartDrawer } from '../components/CartDrawer';
 import { CatalogSection } from '../components/CatalogSection';
 import { FaqAndFooter } from '../components/FaqAndFooter';
 import { Hero } from '../components/Hero';
 import { Navbar } from '../components/Navbar';
-import { ProductModal } from '../components/ProductModal';
 import { WhatsAppFloat } from '../components/WhatsAppFloat';
+import { useCart } from '../context/CartContext';
 import { useStoreData } from '../hooks/useStoreData';
 import type { Product } from '../types/catalog';
+
+const ProductModal = lazy(() =>
+  import('../components/ProductModal').then((m) => ({ default: m.ProductModal }))
+);
+const CartDrawer = lazy(() =>
+  import('../components/CartDrawer').then((m) => ({ default: m.CartDrawer }))
+);
 
 gsap.registerPlugin(ScrollTrigger);
 
 export function CatalogPage() {
   const { categories, products, settings, loading, error, isDemoMode, isSupabaseConfigured } = useStoreData();
+  const { isOpen: isCartOpen } = useCart();
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
 
@@ -27,12 +34,42 @@ export function CatalogPage() {
 
       const ctx = gsap.context(() => {
         gsap.from('.hero__stack > *', {
-          y: 18,
+          y: 16,
           opacity: 0,
-          duration: 0.65,
-          stagger: 0.08,
+          duration: 0.55,
+          stagger: 0.07,
           ease: 'power2.out',
           clearProps: 'transform,opacity',
+        });
+
+        gsap.utils.toArray<HTMLElement>('.section-head').forEach((head) => {
+          gsap.from(head, {
+            y: 14,
+            opacity: 0,
+            duration: 0.5,
+            ease: 'power2.out',
+            clearProps: 'transform,opacity',
+            scrollTrigger: {
+              trigger: head,
+              start: 'top 90%',
+              once: true,
+            },
+          });
+        });
+
+        gsap.utils.toArray<HTMLElement>('.category-group, .faq-item').forEach((block) => {
+          gsap.from(block, {
+            y: 16,
+            opacity: 0,
+            duration: 0.48,
+            ease: 'power2.out',
+            clearProps: 'transform,opacity',
+            scrollTrigger: {
+              trigger: block,
+              start: 'top 92%',
+              once: true,
+            },
+          });
         });
 
         const isDesktop =
@@ -90,10 +127,17 @@ export function CatalogPage() {
       </main>
 
       {selectedProduct && (
-        <ProductModal product={selectedProduct} onClose={() => setSelectedProduct(null)} />
+        <Suspense fallback={null}>
+          <ProductModal product={selectedProduct} onClose={() => setSelectedProduct(null)} />
+        </Suspense>
       )}
 
-      <CartDrawer settings={settings} />
+      {isCartOpen && (
+        <Suspense fallback={null}>
+          <CartDrawer settings={settings} />
+        </Suspense>
+      )}
+
       <WhatsAppFloat whatsappUrl={settings.whatsapp_url} />
     </div>
   );

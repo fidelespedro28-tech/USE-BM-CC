@@ -1,18 +1,31 @@
-import { Component, type ReactNode } from 'react';
+import { Component, Suspense, lazy, type ReactNode } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 import { ProtectedRoute } from './components/ProtectedRoute';
 import { AuthProvider } from './context/AuthContext';
 import { CartProvider } from './context/CartContext';
 import { CatalogPage } from './pages/CatalogPage';
-import { LoginPage } from './pages/LoginPage';
-import { DashboardPage } from './pages/admin/DashboardPage';
-import { FinancePage } from './pages/admin/FinancePage';
-import { ProductFormPage } from './pages/admin/ProductFormPage';
-import { ProductsPage } from './pages/admin/ProductsPage';
-import { ReportsPage } from './pages/admin/ReportsPage';
-import { SalesPage } from './pages/admin/SalesPage';
-import { SettingsPage } from './pages/admin/SettingsPage';
-import { StockPage } from './pages/admin/StockPage';
+
+const LoginPage = lazy(() => import('./pages/LoginPage').then((m) => ({ default: m.LoginPage })));
+const DashboardPage = lazy(() => import('./pages/admin/DashboardPage').then((m) => ({ default: m.DashboardPage })));
+const ProductsPage = lazy(() => import('./pages/admin/ProductsPage').then((m) => ({ default: m.ProductsPage })));
+const ProductFormPage = lazy(() =>
+  import('./pages/admin/ProductFormPage').then((m) => ({ default: m.ProductFormPage }))
+);
+const StockPage = lazy(() => import('./pages/admin/StockPage').then((m) => ({ default: m.StockPage })));
+const SalesPage = lazy(() => import('./pages/admin/SalesPage').then((m) => ({ default: m.SalesPage })));
+const FinancePage = lazy(() => import('./pages/admin/FinancePage').then((m) => ({ default: m.FinancePage })));
+const ReportsPage = lazy(() => import('./pages/admin/ReportsPage').then((m) => ({ default: m.ReportsPage })));
+const SettingsPage = lazy(() => import('./pages/admin/SettingsPage').then((m) => ({ default: m.SettingsPage })));
+
+function RouteFallback() {
+  return (
+    <div className="admin-shell">
+      <div className="container" style={{ paddingTop: 48, color: 'var(--paper-muted)' }}>
+        Carregando...
+      </div>
+    </div>
+  );
+}
 
 class AppErrorBoundary extends Component<{ children: ReactNode }, { hasError: boolean }> {
   state = { hasError: false };
@@ -50,84 +63,86 @@ export function App() {
       <AuthProvider>
         <CartProvider>
           <BrowserRouter>
-            <Routes>
-              <Route path="/" element={<CatalogPage />} />
-              <Route path="/login" element={<Navigate to="/admin/login" replace />} />
-              <Route path="/admin/login" element={<LoginPage />} />
+            <Suspense fallback={<RouteFallback />}>
+              <Routes>
+                <Route path="/" element={<CatalogPage />} />
+                <Route path="/login" element={<Navigate to="/admin/login" replace />} />
+                <Route path="/admin/login" element={<LoginPage />} />
 
-              <Route
-                path="/admin"
-                element={
-                  <ProtectedRoute requireAdmin>
-                    <DashboardPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/admin/produtos"
-                element={
-                  <ProtectedRoute requireAdmin>
-                    <ProductsPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/admin/produtos/novo"
-                element={
-                  <ProtectedRoute requireAdmin>
-                    <ProductFormPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/admin/produtos/:id"
-                element={
-                  <ProtectedRoute requireAdmin>
-                    <ProductFormPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/admin/estoque"
-                element={
-                  <ProtectedRoute requireAdmin>
-                    <StockPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/admin/vendas"
-                element={
-                  <ProtectedRoute requireAdmin>
-                    <SalesPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/admin/financeiro"
-                element={
-                  <ProtectedRoute requireAdmin>
-                    <FinancePage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/admin/relatorios"
-                element={
-                  <ProtectedRoute requireAdmin>
-                    <ReportsPage />
-                  </ProtectedRoute>
-                }
-              />
-              <Route
-                path="/admin/configuracoes"
-                element={
-                  <ProtectedRoute requireAdmin>
-                    <SettingsPage />
-                  </ProtectedRoute>
-                }
-              />
-            </Routes>
+                <Route
+                  path="/admin"
+                  element={
+                    <ProtectedRoute requireAdmin>
+                      <DashboardPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/admin/produtos"
+                  element={
+                    <ProtectedRoute requireAdmin>
+                      <ProductsPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/admin/produtos/novo"
+                  element={
+                    <ProtectedRoute requireAdmin>
+                      <ProductFormPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/admin/produtos/:id"
+                  element={
+                    <ProtectedRoute requireAdmin>
+                      <ProductFormPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/admin/estoque"
+                  element={
+                    <ProtectedRoute requireAdmin>
+                      <StockPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/admin/vendas"
+                  element={
+                    <ProtectedRoute requireAdmin>
+                      <SalesPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/admin/financeiro"
+                  element={
+                    <ProtectedRoute requireAdmin>
+                      <FinancePage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/admin/relatorios"
+                  element={
+                    <ProtectedRoute requireAdmin>
+                      <ReportsPage />
+                    </ProtectedRoute>
+                  }
+                />
+                <Route
+                  path="/admin/configuracoes"
+                  element={
+                    <ProtectedRoute requireAdmin>
+                      <SettingsPage />
+                    </ProtectedRoute>
+                  }
+                />
+              </Routes>
+            </Suspense>
           </BrowserRouter>
         </CartProvider>
       </AuthProvider>

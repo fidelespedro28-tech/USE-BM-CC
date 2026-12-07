@@ -7,6 +7,7 @@ import { createClient } from 'https://esm.sh/@supabase/supabase-js@2';
 const corsHeaders = {
   'Access-Control-Allow-Origin': '*',
   'Access-Control-Allow-Headers': 'authorization, x-client-info, apikey, content-type',
+  'X-Content-Type-Options': 'nosniff',
 };
 
 interface CartItemInput {
@@ -33,9 +34,9 @@ Deno.serve(async (req) => {
       );
     }
 
-    if (!Array.isArray(items) || items.length === 0) {
+    if (!Array.isArray(items) || items.length === 0 || items.length > 50) {
       return new Response(
-        JSON.stringify({ available: false, reason: 'Adicione ao menos um item ao pedido para calcular o frete.' }),
+        JSON.stringify({ available: false, reason: 'Quantidade de itens inválida para cotação de frete.' }),
         { status: 400, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
     }
@@ -120,7 +121,7 @@ Deno.serve(async (req) => {
         length: Number(prod.length_cm),
         weight: Number(prod.weight_grams) / 1000,
         insurance_value: Number(prod.promo_price ?? prod.price),
-        quantity: Math.max(1, Math.floor(item.quantity)),
+        quantity: Math.min(99, Math.max(1, Math.floor(Number(item.quantity) || 1))),
       });
     }
 
@@ -139,6 +140,7 @@ Deno.serve(async (req) => {
         Authorization: `Bearer ${shippingToken}`,
         'User-Agent': 'USE BM Catalogo (use_bm.__)',
       },
+      signal: AbortSignal.timeout(8000),
       body: JSON.stringify({
         from: { postal_code: originCep },
         to: { postal_code: cleanDest },
