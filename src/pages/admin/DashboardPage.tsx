@@ -152,7 +152,7 @@ export function DashboardPage() {
             </article>
           </div>
 
-          <div className="adm-kpi-grid" style={{ gridTemplateColumns: 'repeat(auto-fit, minmax(220px, 1fr))' }}>
+          <div className="adm-kpi-grid">
             <article className="adm-kpi">
               <span>Produtos disponíveis</span>
               <strong>{metrics.available_products_count}</strong>

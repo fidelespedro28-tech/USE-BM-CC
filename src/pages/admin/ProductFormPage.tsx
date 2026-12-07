@@ -375,7 +375,7 @@ export function ProductFormPage() {
             <div className="admin-form-grid">
               <div className="field-group">
                 <label htmlFor="pf-img">URL da imagem (WebP)</label>
-                <div style={{ display: 'flex', gap: 8 }}>
+                <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                   <input id="pf-img" className="field-input" value={imageUrl} onChange={(e) => setImageUrl(e.target.value)} />
                   {imageUrl && (
                     <button type="button" className="btn-ghost" onClick={() => void handleRemoveImage()} aria-label="Remover imagem">
@@ -480,7 +480,7 @@ export function ProductFormPage() {
                         {v.sku && <span style={{ color: 'var(--paper-subtle)', marginLeft: 8 }}>SKU: {v.sku}</span>}
                         <span style={{ color: 'var(--brand-300)', marginLeft: 12 }}>{v.stock} un.</span>
                       </div>
-                      <div style={{ display: 'flex', gap: 8 }}>
+                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
                         <button
                           type="button"
                           className="btn-ghost"

@@ -240,7 +240,7 @@ export function SalesPage() {
               <div key={idx} style={{ display: 'flex', flexWrap: 'wrap', gap: 10, alignItems: 'center' }}>
                 <select
                   className="field-input"
-                  style={{ flex: '2 1 240px' }}
+                  style={{ flex: '2 1 min(100%, 240px)', minWidth: 0 }}
                   value={ci.variantId}
                   onChange={(e) =>
                     setConfirmItems((prev) => prev.map((row, i) => (i === idx ? { ...row, variantId: e.target.value } : row)))
@@ -334,7 +334,7 @@ export function SalesPage() {
                   <div style={{ display: 'flex', gap: 8, flexWrap: 'wrap', alignItems: 'center' }}>
                     <select
                       className="field-input"
-                      style={{ width: 190, minHeight: 38 }}
+                      style={{ width: 'min(100%, 190px)', minHeight: 44 }}
                       value={inq.status}
                       disabled={inq.status === 'venda_confirmada'}
                       onChange={(e) => void handleInquiryStatus(inq.id, e.target.value as OrderInquiryStatus)}
