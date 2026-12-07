@@ -128,7 +128,12 @@ Deno.serve(async (req) => {
 
     const supabaseUrl = Deno.env.get('SUPABASE_URL') ?? '';
     const serviceRoleKey = Deno.env.get('SUPABASE_SERVICE_ROLE_KEY') ?? '';
-    const shippingToken = Deno.env.get('MELHOR_ENVIO_TOKEN') ?? '';
+    const staticToken = Deno.env.get('MELHOR_ENVIO_TOKEN') ?? '';
+    const clientId = Deno.env.get('MELHOR_ENVIO_CLIENT_ID') ?? '';
+    const clientSecret = Deno.env.get('MELHOR_ENVIO_CLIENT_SECRET') ?? '';
+    const redirectUri =
+      Deno.env.get('MELHOR_ENVIO_REDIRECT_URI') ||
+      'https://sivonbexijypbfnvjvfy.supabase.co/functions/v1/melhor-envio-oauth';
 
     if (!supabaseUrl || !serviceRoleKey) {
       return new Response(
@@ -144,11 +149,14 @@ Deno.serve(async (req) => {
       auth: { persistSession: false, autoRefreshToken: false },
     });
 
-    const { data: settings } = await supabase
-      .from('store_settings')
-      .select('origin_cep, shipping_provider')
-      .eq('id', 1)
-      .single();
+    const [{ data: settings }, { data: oauthRow }] = await Promise.all([
+      supabase.from('store_settings').select('origin_cep, shipping_provider').eq('id', 1).single(),
+      supabase
+        .from('shipping_oauth_tokens')
+        .select('access_token, refresh_token, expires_at')
+        .eq('provider', 'melhor_envio')
+        .maybeSingle(),
+    ]);
 
     const originCep = (settings?.origin_cep ?? '').replace(/\D/g, '');
     if (originCep.length !== 8) {
@@ -161,11 +169,55 @@ Deno.serve(async (req) => {
       );
     }
 
+    const refreshOAuthToken = async (currentRefreshToken: string): Promise<string | null> => {
+      if (!clientId || !clientSecret || !currentRefreshToken) return null;
+      const resp = await fetch('https://melhorenvio.com.br/oauth/token', {
+        method: 'POST',
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+          'User-Agent': 'USE BM Catalogo (use_bm.__)',
+        },
+        signal: AbortSignal.timeout(8000),
+        body: JSON.stringify({
+          grant_type: 'refresh_token',
+          client_id: clientId,
+          client_secret: clientSecret,
+          refresh_token: currentRefreshToken,
+          redirect_uri: redirectUri,
+        }),
+      });
+      if (!resp.ok) return null;
+      const refreshed = (await resp.json()) as {
+        access_token?: string;
+        refresh_token?: string;
+        expires_in?: number;
+      };
+      if (!refreshed.access_token) return null;
+      await supabase.from('shipping_oauth_tokens').upsert({
+        provider: 'melhor_envio',
+        access_token: refreshed.access_token,
+        refresh_token: refreshed.refresh_token || currentRefreshToken,
+        expires_at: new Date(Date.now() + Number(refreshed.expires_in ?? 2592000) * 1000).toISOString(),
+      });
+      return refreshed.access_token;
+    };
+
+    let shippingToken = staticToken;
+    if (oauthRow?.access_token) {
+      const expiresMs = new Date(oauthRow.expires_at).getTime();
+      if (Number.isFinite(expiresMs) && expiresMs - Date.now() < 5 * 60_000 && oauthRow.refresh_token) {
+        shippingToken = (await refreshOAuthToken(oauthRow.refresh_token)) ?? oauthRow.access_token;
+      } else {
+        shippingToken = oauthRow.access_token;
+      }
+    }
+
     if (!shippingToken) {
       return new Response(
         JSON.stringify({
           available: false,
-          reason: 'Credencial da transportadora (MELHOR_ENVIO_TOKEN) não configurada no servidor.',
+          reason: 'Credencial da transportadora (OAuth Melhor Envio ou MELHOR_ENVIO_TOKEN) não configurada no servidor.',
         }),
         { status: 200, headers: { ...corsHeaders, 'Content-Type': 'application/json' } }
       );
@@ -243,21 +295,30 @@ Deno.serve(async (req) => {
       });
     }
 
-    const apiResponse = await fetch('https://melhorenvio.com.br/api/v2/me/shipment/calculate', {
-      method: 'POST',
-      headers: {
-        Accept: 'application/json',
-        'Content-Type': 'application/json',
-        Authorization: `Bearer ${shippingToken}`,
-        'User-Agent': 'USE BM Catalogo (use_bm.__)',
-      },
-      signal: AbortSignal.timeout(8000),
-      body: JSON.stringify({
-        from: { postal_code: originCep },
-        to: { postal_code: cleanDest },
-        products: payloadProducts,
-      }),
-    });
+    const callCalculateApi = (token: string) =>
+      fetch('https://melhorenvio.com.br/api/v2/me/shipment/calculate', {
+        method: 'POST',
+        headers: {
+          Accept: 'application/json',
+          'Content-Type': 'application/json',
+          Authorization: `Bearer ${token}`,
+          'User-Agent': 'USE BM Catalogo (use_bm.__)',
+        },
+        signal: AbortSignal.timeout(8000),
+        body: JSON.stringify({
+          from: { postal_code: originCep },
+          to: { postal_code: cleanDest },
+          products: payloadProducts,
+        }),
+      });
+
+    let apiResponse = await callCalculateApi(shippingToken);
+    if (apiResponse.status === 401 && oauthRow?.refresh_token) {
+      const nextToken = await refreshOAuthToken(oauthRow.refresh_token);
+      if (nextToken) {
+        apiResponse = await callCalculateApi(nextToken);
+      }
+    }
 
     if (!apiResponse.ok) {
       return new Response(
