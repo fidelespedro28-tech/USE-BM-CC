@@ -49,6 +49,7 @@ export interface ShippingQuote {
   company: string;
   price: number;
   deliveryDays: number;
+  quoteToken?: string;
 }
 
 export interface CartItem {

@@ -97,7 +97,7 @@ export function Hero3DBackground() {
 
       const cx = width * 0.5;
       const cy = height * 0.5;
-      const baseRadius = Math.hypot(width, height) * (isMobile ? 0.58 : 0.54);
+      const baseRadius = Math.hypot(width, height) * (isMobile ? 0.86 : 0.78);
       const focal = isMobile ? 620 : 780;
 
       smoothX += (pointerX - smoothX) * 0.05;
@@ -118,8 +118,8 @@ export function Hero3DBackground() {
         const angle = vert.v + twist;
 
         const radius = vert.u * baseRadius * (1 + 0.07 * Math.sin(vert.v * 3 + t * 0.48));
-        const px = Math.cos(angle) * radius * 1.18;
-        const py = Math.sin(angle) * radius * 0.9;
+        const px = Math.cos(angle) * radius * 1.28;
+        const py = Math.sin(angle) * radius * 1.06;
         const pz =
           Math.sin(vert.u * Math.PI * 1.45 - t * 0.52) * (isMobile ? 75 : 110) +
           Math.cos(vert.v * 3 + t * 0.38) * 34 -

@@ -49,7 +49,11 @@ export function CartDrawer({ settings }: CartDrawerProps) {
       const { data, error } = await supabase.functions.invoke('calculate-shipping', {
         body: {
           destinationCep: cleanCep,
-          items: items.map((i) => ({ productId: i.productId, quantity: i.quantity })),
+          items: items.map((i) => ({
+            productId: i.productId,
+            variantId: i.variantId,
+            quantity: i.quantity,
+          })),
         },
       });
 
@@ -133,15 +137,19 @@ export function CartDrawer({ settings }: CartDrawerProps) {
       // Silencioso caso clipboard não seja permitido
     }
 
-    // Registra solicitação inicial (NÃO é venda confirmada e NÃO baixa estoque)
+    // Registra solicitação inicial via Edge Function autoritativa (NÃO confirma venda e NÃO baixa estoque)
     if (isSupabaseConfigured && supabase && items.length > 0) {
-      void supabase.from('order_inquiries').insert({
-        items,
-        subtotal,
-        destination_cep: cleanCep,
-        shipping_quote: selectedQuote,
-        customer_note: customerNote.trim(),
-        status: 'recebido',
+      void supabase.functions.invoke('submit-inquiry', {
+        body: {
+          items: items.map((i) => ({
+            productId: i.productId,
+            variantId: i.variantId,
+            quantity: i.quantity,
+          })),
+          destinationCep: cleanCep,
+          selectedQuote,
+          customerNote: customerNote.trim(),
+        },
       });
     }
 
