@@ -166,32 +166,32 @@ export function Hero3DBackground() {
         const a = projected[aIdx];
         const b = projected[bIdx];
 
-        const depthFactor = Math.max(0.1, Math.min(1, ((a.scale + b.scale) * 0.5 - 0.55) * 1.35));
+        const depthFactor = Math.max(0.18, Math.min(1, ((a.scale + b.scale) * 0.5 - 0.5) * 1.45));
         const light = (a.shimmer + b.shimmer) * 0.5;
-        const alpha = depthFactor * (0.12 + light * 0.24);
+        const alpha = depthFactor * (0.24 + light * 0.44);
 
         ctx.beginPath();
         ctx.moveTo(a.x, a.y);
         ctx.lineTo(b.x, b.y);
-        ctx.lineWidth = Math.max(0.45, depthFactor * 1.05);
+        ctx.lineWidth = Math.max(0.75, depthFactor * 1.45);
         ctx.strokeStyle = goldHint
-          ? `rgba(216, 180, 96, ${alpha.toFixed(3)})`
-          : `rgba(244, 244, 248, ${(alpha * 0.72).toFixed(3)})`;
+          ? `rgba(226, 188, 102, ${Math.min(0.88, alpha).toFixed(3)})`
+          : `rgba(246, 246, 250, ${Math.min(0.72, alpha * 0.82).toFixed(3)})`;
         ctx.stroke();
       }
 
       // Desenha nós luminosos sutis nos cruzamentos frontais
       for (let i = 0; i < projected.length; i += 1) {
         const p = projected[i];
-        if (p.scale < 0.78) continue;
-        const nodeAlpha = Math.min(0.72, (p.scale - 0.75) * 1.4 * p.shimmer);
+        if (p.scale < 0.74) continue;
+        const nodeAlpha = Math.min(0.92, (p.scale - 0.72) * 1.65 * p.shimmer);
         if (nodeAlpha <= 0.05) continue;
 
         ctx.beginPath();
-        ctx.arc(p.x, p.y, p.isGold ? 1.55 : 1.15, 0, Math.PI * 2);
+        ctx.arc(p.x, p.y, p.isGold ? 1.85 : 1.35, 0, Math.PI * 2);
         ctx.fillStyle = p.isGold
-          ? `rgba(231, 207, 139, ${nodeAlpha.toFixed(3)})`
-          : `rgba(250, 250, 252, ${(nodeAlpha * 0.75).toFixed(3)})`;
+          ? `rgba(235, 210, 140, ${nodeAlpha.toFixed(3)})`
+          : `rgba(250, 250, 252, ${(nodeAlpha * 0.82).toFixed(3)})`;
         ctx.fill();
       }
     };

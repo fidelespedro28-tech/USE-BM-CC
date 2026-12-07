@@ -1,6 +1,5 @@
-import type { CSSProperties } from 'react';
-import { Link } from 'react-router-dom';
-import { MapPin, MessageCircle, ShoppingBag, Truck } from 'lucide-react';
+import { useState, type CSSProperties } from 'react';
+import { MapPin, MessageCircle, Plus, ShoppingBag, Truck } from 'lucide-react';
 import type { StoreSettings } from '../types/catalog';
 
 const FAQ_ITEMS = [
@@ -23,9 +22,11 @@ const FAQ_ITEMS = [
 ];
 
 export function FaqAndFooter({ settings }: { settings: StoreSettings }) {
+  const [openFaqIndex, setOpenFaqIndex] = useState<number | null>(null);
+
   return (
     <>
-      <section id="como-funciona" className="section section--alt">
+      <section id="como-funciona" className="section section--alt section--stack">
         <div className="container">
           <div className="section-head">
             <p className="section-head__eyebrow">Como funciona</p>
@@ -68,12 +69,31 @@ export function FaqAndFooter({ settings }: { settings: StoreSettings }) {
           </div>
 
           <div className="faq-list">
-            {FAQ_ITEMS.map((item) => (
-              <details key={item.q} className="faq-item">
-                <summary>{item.q}</summary>
-                <p>{item.a}</p>
-              </details>
-            ))}
+            {FAQ_ITEMS.map((item, idx) => {
+              const isOpen = openFaqIndex === idx;
+              const panelId = `faq-panel-${idx}`;
+              return (
+                <div key={item.q} className={`faq-item ${isOpen ? 'faq-item--open' : ''}`}>
+                  <button
+                    type="button"
+                    className="faq-trigger"
+                    aria-expanded={isOpen}
+                    aria-controls={panelId}
+                    onClick={() => setOpenFaqIndex(isOpen ? null : idx)}
+                  >
+                    <span>{item.q}</span>
+                    <span className="faq-icon" aria-hidden="true">
+                      <Plus size={18} />
+                    </span>
+                  </button>
+                  <div id={panelId} className="faq-panel" aria-hidden={!isOpen}>
+                    <div className="faq-panel__inner">
+                      <p>{item.a}</p>
+                    </div>
+                  </div>
+                </div>
+              );
+            })}
           </div>
         </div>
       </section>
@@ -97,7 +117,6 @@ export function FaqAndFooter({ settings }: { settings: StoreSettings }) {
             <a href={settings.whatsapp_url} target="_blank" rel="noopener noreferrer">
               WhatsApp oficial
             </a>
-            <Link to="/admin">Painel administrativo</Link>
           </div>
 
           <p style={{ margin: 0, fontSize: '0.78rem', color: 'var(--paper-subtle)' }}>
