@@ -34,17 +34,6 @@ export function CartDrawer({ settings }: CartDrawerProps) {
     }
 
     if (!isSupabaseConfigured || !supabase) {
-      if (import.meta.env.DEV) {
-        setShippingLoading(true);
-        const demo = await import('../data/devDemo');
-        const simQuotes = demo.getDevDemoShippingQuotes();
-        setQuotes(simQuotes);
-        setSelectedQuote(simQuotes[0] ?? null);
-        setShippingMessage('SIMULAÇÃO DE TESTE (apenas desenvolvimento) — não representa preço real.');
-        setShippingLoading(false);
-        return;
-      }
-
       setShippingMessage(
         'Cotação automática indisponível no momento. Você pode consultar o frete diretamente pelo WhatsApp.'
       );

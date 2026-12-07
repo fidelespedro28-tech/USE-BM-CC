@@ -20,7 +20,7 @@ const CartDrawer = lazy(() =>
 gsap.registerPlugin(ScrollTrigger);
 
 export function CatalogPage() {
-  const { categories, products, settings, loading, error, isDemoMode, isSupabaseConfigured } = useStoreData();
+  const { categories, products, settings, loading, error, isSupabaseConfigured } = useStoreData();
   const { isOpen: isCartOpen } = useCart();
   const [selectedProduct, setSelectedProduct] = useState<Product | null>(null);
   const rootRef = useRef<HTMLDivElement>(null);
@@ -120,7 +120,6 @@ export function CatalogPage() {
           error={error}
           whatsappUrl={settings.whatsapp_url}
           isSupabaseConfigured={isSupabaseConfigured}
-          isDemoMode={isDemoMode}
           onSelectProduct={setSelectedProduct}
         />
         <FaqAndFooter settings={settings} />

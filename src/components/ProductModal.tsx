@@ -12,8 +12,6 @@ interface ProductModalProps {
 export function ProductModal({ product, onClose }: ProductModalProps) {
   const { addItem } = useCart();
   const variants = product.variants ?? [];
-  const isDemoProduct =
-    product.slug.startsWith('demo-') || variants.some((v) => v.sku?.startsWith('DEMO-'));
 
   const firstAvailable = useMemo(
     () => variants.find((v) => v.stock > 0) ?? variants[0] ?? null,
@@ -32,7 +30,7 @@ export function ProductModal({ product, onClose }: ProductModalProps) {
   };
 
   const handleAdd = () => {
-    if (isDemoProduct || !selectedVariant || selectedVariant.stock <= 0) return;
+    if (!selectedVariant || selectedVariant.stock <= 0) return;
     addItem({
       productId: product.id,
       variantId: selectedVariant.id,
@@ -73,11 +71,6 @@ export function ProductModal({ product, onClose }: ProductModalProps) {
 
         <div className="modal-card__content">
           <div>
-            {isDemoProduct && (
-              <span className="product-card__demo-badge" style={{ marginBottom: 8 }}>
-                DEMONSTRAÇÃO
-              </span>
-            )}
             <h2 style={{ margin: '0 0 8px', fontSize: '1.5rem' }}>{product.name}</h2>
             <div className="product-card__prices">
               <span className="product-card__price" style={{ fontSize: '1.3rem' }}>
@@ -112,7 +105,7 @@ export function ProductModal({ product, onClose }: ProductModalProps) {
                     <button
                       key={variant.id}
                       type="button"
-                      disabled={!isDemoProduct && variant.stock <= 0}
+                      disabled={variant.stock <= 0}
                       className={`variant-pill ${active ? 'variant-pill--active' : ''}`}
                       onClick={() => handleSelectVariant(variant)}
                     >
@@ -126,15 +119,13 @@ export function ProductModal({ product, onClose }: ProductModalProps) {
 
           {selectedVariant && (
             <p style={{ margin: 0, fontSize: '0.84rem', color: 'var(--paper-muted)' }}>
-              {isDemoProduct
-                ? 'Item de demonstração — disponível apenas para visualização do catálogo.'
-                : selectedVariant.stock > 0
-                  ? `${selectedVariant.stock} ${selectedVariant.stock === 1 ? 'unidade disponível' : 'unidades disponíveis'}`
-                  : 'Variação esgotada'}
+              {selectedVariant.stock > 0
+                ? `${selectedVariant.stock} ${selectedVariant.stock === 1 ? 'unidade disponível' : 'unidades disponíveis'}`
+                : 'Variação esgotada'}
             </p>
           )}
 
-          {!isDemoProduct && selectedVariant && maxStock > 0 && (
+          {selectedVariant && maxStock > 0 && (
             <div style={{ display: 'flex', alignItems: 'center', gap: 14, marginTop: 'auto' }}>
               <div className="qty-control" aria-label="Quantidade">
                 <button

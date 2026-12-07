@@ -10,7 +10,6 @@ interface CatalogSectionProps {
   error: string | null;
   whatsappUrl: string;
   isSupabaseConfigured: boolean;
-  isDemoMode?: boolean;
   onSelectProduct: (product: Product) => void;
 }
 
@@ -20,7 +19,6 @@ export function CatalogSection({
   loading,
   error,
   whatsappUrl,
-  isDemoMode = false,
   onSelectProduct,
 }: CatalogSectionProps) {
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
@@ -67,17 +65,11 @@ export function CatalogSection({
 
   const renderProductCard = (product: Product) => {
     const variants = product.variants ?? [];
-    const isDemoProduct =
-      product.slug.startsWith('demo-') || variants.some((v) => v.sku?.startsWith('DEMO-'));
     const totalStock = variants.reduce((sum, v) => sum + v.stock, 0);
     const displayPrice = product.promo_price ?? product.price;
     const categoryLabel = product.category_id ? categoryMap.get(product.category_id) : undefined;
     const availableSizes = Array.from(
-      new Set(
-        variants
-          .filter((v) => (isDemoProduct ? Boolean(v.size) : v.stock > 0 && v.size))
-          .map((v) => v.size)
-      )
+      new Set(variants.filter((v) => v.stock > 0 && v.size).map((v) => v.size))
     );
 
     return (
@@ -99,11 +91,7 @@ export function CatalogSection({
         </div>
 
         <div className="product-card__body">
-          {isDemoProduct ? (
-            <span className="product-card__demo-badge">DEMONSTRAÇÃO</span>
-          ) : (
-            categoryLabel && <span className="product-card__cat">{categoryLabel}</span>
-          )}
+          {categoryLabel && <span className="product-card__cat">{categoryLabel}</span>}
           <h3 className="product-card__title">{product.name}</h3>
 
           <div className="product-card__prices">
@@ -169,13 +157,6 @@ export function CatalogSection({
             Explore a seleção da USE BM e descubra peças que acompanham o seu jeito de vestir.
           </p>
         </div>
-
-        {isDemoMode && (
-          <div className="demo-banner" role="status">
-            <strong>MODO DEMONSTRAÇÃO (DESENVOLVIMENTO)</strong> — Produtos e valores abaixo são apenas para teste de
-            layout e não aparecem na versão publicada.
-          </div>
-        )}
 
         {loading && (
           <div className="state-surface">
