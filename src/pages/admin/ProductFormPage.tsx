@@ -1,11 +1,14 @@
 import { useCallback, useEffect, useState, type FormEvent } from 'react';
 import { Link, useNavigate, useParams } from 'react-router-dom';
-import { ArrowLeft, Plus, Save, Trash2 } from 'lucide-react';
+import { ArrowLeft, Pencil, Plus, Save, Trash2, X } from 'lucide-react';
 import { AdminLayout } from '../../components/admin/AdminLayout';
 import { mapDbError, removeStorageImageByUrl } from '../../lib/adminHelpers';
 import { slugify } from '../../lib/format';
 import { supabase } from '../../lib/supabase';
 import type { Category, ProductVariant } from '../../types/catalog';
+
+const NEUTRAL_DESCRIPTION =
+  'Peça masculina da USE BM. Consulte as opções de tamanho e cor disponíveis e fale com a loja pelo WhatsApp para confirmar os detalhes e a disponibilidade.';
 
 export function ProductFormPage() {
   const { id } = useParams<{ id: string }>();
@@ -20,7 +23,7 @@ export function ProductFormPage() {
 
   const [name, setName] = useState('');
   const [categoryId, setCategoryId] = useState('');
-  const [description, setDescription] = useState('');
+  const [description, setDescription] = useState(id ? '' : NEUTRAL_DESCRIPTION);
   const [price, setPrice] = useState('');
   const [promoPrice, setPromoPrice] = useState('');
   const [costPrice, setCostPrice] = useState('0');
@@ -35,6 +38,11 @@ export function ProductFormPage() {
   const [varColor, setVarColor] = useState('');
   const [varSku, setVarSku] = useState('');
   const [varStock, setVarStock] = useState('0');
+  const [editingVariantId, setEditingVariantId] = useState<string | null>(null);
+  const [editSize, setEditSize] = useState('');
+  const [editColor, setEditColor] = useState('');
+  const [editSku, setEditSku] = useState('');
+  const [variantBusyId, setVariantBusyId] = useState<string | null>(null);
 
   const loadForm = useCallback(async () => {
     if (!supabase) return;
@@ -198,47 +206,155 @@ export function ProductFormPage() {
   const handleAddVariant = async (e: FormEvent) => {
     e.preventDefault();
     if (!supabase || !id) return;
+    const sizeTrim = varSize.trim();
+    const colorTrim = varColor.trim();
+    const skuTrim = varSku.trim();
+    if (!sizeTrim && !colorTrim && !skuTrim) {
+      setFeedback({ type: 'err', text: 'Informe ao menos tamanho, cor ou SKU para adicionar a variação.' });
+      return;
+    }
+
     const stockNum = Math.max(0, Math.floor(Number(varStock) || 0));
-    const { error } = await supabase.from('product_variants').insert({
-      product_id: id,
-      size: varSize.trim(),
-      color: varColor.trim(),
-      sku: varSku.trim(),
-      stock: stockNum,
-      active: true,
-    });
-    if (error) {
+    const { data: inserted, error } = await supabase
+      .from('product_variants')
+      .insert({
+        product_id: id,
+        size: sizeTrim,
+        color: colorTrim,
+        sku: skuTrim,
+        stock: 0,
+        active: true,
+      })
+      .select('id')
+      .single();
+
+    if (error || !inserted) {
       setFeedback({ type: 'err', text: mapDbError(error, 'Erro ao adicionar variação.') });
       return;
     }
+
+    if (stockNum > 0) {
+      const { error: movErr } = await supabase.rpc('adjust_variant_stock', {
+        p_variant_id: inserted.id,
+        p_movement_type: 'entrada',
+        p_quantity: stockNum,
+        p_reason: 'Estoque inicial da variação',
+      });
+      if (movErr) {
+        setFeedback({
+          type: 'err',
+          text: mapDbError(movErr, 'Variação criada, mas houve erro ao registrar o estoque inicial.'),
+        });
+        void loadForm();
+        return;
+      }
+    }
+
     setVarSize('');
     setVarColor('');
     setVarSku('');
     setVarStock('0');
-    setFeedback({ type: 'ok', text: 'Variação adicionada.' });
+    setFeedback({ type: 'ok', text: 'Variação adicionada com sucesso.' });
+    void loadForm();
+  };
+
+  const startEditVariant = (v: ProductVariant) => {
+    setEditingVariantId(v.id);
+    setEditSize(v.size ?? '');
+    setEditColor(v.color ?? '');
+    setEditSku(v.sku ?? '');
+  };
+
+  const handleSaveVariantEdit = async (variantId: string) => {
+    if (!supabase) return;
+    if (!editSize.trim() && !editColor.trim() && !editSku.trim()) {
+      setFeedback({ type: 'err', text: 'Informe tamanho, cor ou SKU válido.' });
+      return;
+    }
+    setVariantBusyId(variantId);
+    const { error } = await supabase
+      .from('product_variants')
+      .update({
+        size: editSize.trim(),
+        color: editColor.trim(),
+        sku: editSku.trim(),
+      })
+      .eq('id', variantId);
+    setVariantBusyId(null);
+
+    if (error) {
+      setFeedback({ type: 'err', text: mapDbError(error, 'Erro ao salvar alteração da variação.') });
+      return;
+    }
+    setEditingVariantId(null);
+    setFeedback({ type: 'ok', text: 'Variação atualizada.' });
     void loadForm();
   };
 
   const handleToggleVariantActive = async (v: ProductVariant) => {
     if (!supabase) return;
+    setVariantBusyId(v.id);
     const { error } = await supabase.from('product_variants').update({ active: !v.active }).eq('id', v.id);
+    setVariantBusyId(null);
     if (error) {
       setFeedback({ type: 'err', text: mapDbError(error, 'Erro ao atualizar variação.') });
       return;
     }
+    setFeedback({ type: 'ok', text: v.active ? 'Variação desativada.' : 'Variação reativada.' });
     void loadForm();
   };
 
-  const handleDeleteVariant = async (variantId: string) => {
+  const handleDeleteVariant = async (v: ProductVariant) => {
     if (!supabase) return;
-    if (!window.confirm('Remover esta variação?')) return;
-    const { error } = await supabase.from('product_variants').delete().eq('id', variantId);
-    if (error) {
-      setFeedback({ type: 'err', text: mapDbError(error, 'Erro ao remover variação.') });
-      return;
+    setVariantBusyId(v.id);
+    try {
+      const [movCheck, saleCheck] = await Promise.all([
+        supabase.from('stock_movements').select('id', { count: 'exact', head: true }).eq('variant_id', v.id),
+        supabase.from('sale_items').select('id', { count: 'exact', head: true }).eq('variant_id', v.id),
+      ]);
+
+      if (movCheck.error || saleCheck.error) {
+        setFeedback({ type: 'err', text: 'Não foi possível verificar o histórico desta variação.' });
+        return;
+      }
+
+      const hasHistory = (movCheck.count ?? 0) > 0 || (saleCheck.count ?? 0) > 0;
+      if (hasHistory) {
+        if (
+          v.active &&
+          window.confirm(
+            'Esta variação possui movimentações de estoque ou vendas vinculadas e não pode ser apagada fisicamente.\n\nDeseja desativá-la para preservar o histórico?'
+          )
+        ) {
+          const { error: deactErr } = await supabase.from('product_variants').update({ active: false }).eq('id', v.id);
+          if (deactErr) {
+            setFeedback({ type: 'err', text: mapDbError(deactErr, 'Erro ao desativar variação.') });
+            return;
+          }
+          setFeedback({ type: 'ok', text: 'Variação desativada com histórico preservado.' });
+          void loadForm();
+        } else {
+          setFeedback({
+            type: 'err',
+            text: 'Exclusão física bloqueada: a variação possui histórico vinculado. Use "Desativar".',
+          });
+        }
+        return;
+      }
+
+      if (!window.confirm('Remover permanentemente esta variação sem histórico?')) return;
+
+      const { error } = await supabase.from('product_variants').delete().eq('id', v.id);
+      if (error) {
+        setFeedback({ type: 'err', text: mapDbError(error, 'Erro ao remover variação.') });
+        return;
+      }
+      setVariants((prev) => prev.filter((row) => row.id !== v.id));
+      setFeedback({ type: 'ok', text: 'Variação removida.' });
+      void loadForm();
+    } finally {
+      setVariantBusyId(null);
     }
-    setFeedback({ type: 'ok', text: 'Variação removida.' });
-    void loadForm();
   };
 
   return (
@@ -473,34 +589,103 @@ export function ProductFormPage() {
                 <p style={{ margin: 0, color: 'var(--paper-subtle)' }}>Nenhuma variação cadastrada nesta peça.</p>
               ) : (
                 <div style={{ display: 'grid', gap: 8 }}>
-                  {variants.map((v) => (
-                    <div key={v.id} className="adm-row-item">
-                      <div>
-                        <strong>{[v.size, v.color].filter(Boolean).join(' · ') || 'Padrão'}</strong>
-                        {v.sku && <span style={{ color: 'var(--paper-subtle)', marginLeft: 8 }}>SKU: {v.sku}</span>}
-                        <span style={{ color: 'var(--brand-300)', marginLeft: 12 }}>{v.stock} un.</span>
+                  {variants.map((v) => {
+                    const isRowEditing = editingVariantId === v.id;
+                    const isBusy = variantBusyId === v.id;
+                    return (
+                      <div key={v.id} className="adm-row-item">
+                        {isRowEditing ? (
+                          <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8, width: '100%', alignItems: 'center' }}>
+                            <input
+                              className="field-input"
+                              style={{ flex: '1 1 90px' }}
+                              placeholder="Tamanho"
+                              value={editSize}
+                              onChange={(e) => setEditSize(e.target.value)}
+                            />
+                            <input
+                              className="field-input"
+                              style={{ flex: '1 1 100px' }}
+                              placeholder="Cor"
+                              value={editColor}
+                              onChange={(e) => setEditColor(e.target.value)}
+                            />
+                            <input
+                              className="field-input"
+                              style={{ flex: '1 1 100px' }}
+                              placeholder="SKU"
+                              value={editSku}
+                              onChange={(e) => setEditSku(e.target.value)}
+                            />
+                            <button
+                              type="button"
+                              className="btn-brand"
+                              style={{ minHeight: 38, padding: '0 14px' }}
+                              disabled={isBusy}
+                              onClick={() => void handleSaveVariantEdit(v.id)}
+                            >
+                              <Save size={14} />
+                              <span>Salvar</span>
+                            </button>
+                            <button
+                              type="button"
+                              className="btn-ghost"
+                              style={{ minHeight: 38, padding: '0 10px' }}
+                              onClick={() => setEditingVariantId(null)}
+                              aria-label="Cancelar edição"
+                            >
+                              <X size={14} />
+                            </button>
+                          </div>
+                        ) : (
+                          <>
+                            <div>
+                              <strong>{[v.size, v.color].filter(Boolean).join(' · ') || 'Padrão'}</strong>
+                              {v.sku && <span style={{ color: 'var(--paper-subtle)', marginLeft: 8 }}>SKU: {v.sku}</span>}
+                              <span style={{ color: 'var(--brand-300)', marginLeft: 12 }}>{v.stock} un.</span>
+                              {!v.active && (
+                                <span className="adm-status adm-status--off" style={{ marginLeft: 8 }}>
+                                  Inativa
+                                </span>
+                              )}
+                            </div>
+                            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+                              <button
+                                type="button"
+                                className="btn-ghost"
+                                style={{ minHeight: 36, padding: '0 10px' }}
+                                disabled={isBusy}
+                                onClick={() => startEditVariant(v)}
+                                aria-label="Editar variação"
+                              >
+                                <Pencil size={14} />
+                                <span>Editar</span>
+                              </button>
+                              <button
+                                type="button"
+                                className="btn-ghost"
+                                style={{ minHeight: 36, padding: '0 12px' }}
+                                disabled={isBusy}
+                                onClick={() => void handleToggleVariantActive(v)}
+                              >
+                                {v.active ? 'Desativar' : 'Ativar'}
+                              </button>
+                              <button
+                                type="button"
+                                className="btn-ghost"
+                                style={{ minHeight: 36, padding: '0 10px' }}
+                                disabled={isBusy}
+                                onClick={() => void handleDeleteVariant(v)}
+                                aria-label="Remover variação"
+                              >
+                                <Trash2 size={14} />
+                              </button>
+                            </div>
+                          </>
+                        )}
                       </div>
-                      <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
-                        <button
-                          type="button"
-                          className="btn-ghost"
-                          style={{ minHeight: 34, padding: '0 12px' }}
-                          onClick={() => void handleToggleVariantActive(v)}
-                        >
-                          {v.active ? 'Desativar' : 'Ativar'}
-                        </button>
-                        <button
-                          type="button"
-                          className="btn-ghost"
-                          style={{ minHeight: 34, padding: '0 10px' }}
-                          onClick={() => void handleDeleteVariant(v.id)}
-                          aria-label="Remover variação"
-                        >
-                          <Trash2 size={14} />
-                        </button>
-                      </div>
-                    </div>
-                  ))}
+                    );
+                  })}
                 </div>
               )}
             </div>

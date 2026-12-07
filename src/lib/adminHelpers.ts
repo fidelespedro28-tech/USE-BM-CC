@@ -4,8 +4,11 @@ export type PeriodPreset = 'hoje' | '7d' | '30d' | 'mes_atual' | 'mes_anterior' 
 
 export function mapDbError(error: { code?: string; message?: string } | null | undefined, fallback: string): string {
   if (!error) return fallback;
-  if (error.code === '23505') return 'Já existe um registro cadastrado com esses dados.';
-  if (error.code === '23514') return 'Dados inválidos: confira preço promocional, CEP (8 dígitos) ou dimensões.';
+  if (error.code === '23505') return 'Já existe um registro cadastrado com esses dados (ex.: SKU ou slug duplicado).';
+  if (error.code === '23503') {
+    return 'Este registro possui histórico vinculado e não pode ser excluído fisicamente. Desative-o para preservar os dados.';
+  }
+  if (error.code === '23514') return 'Dados inválidos: confira preço promocional, CEP (8 dígitos), estoque ou dimensões.';
   if (error.code === '42501') return 'Sem permissão administrativa para executar esta operação.';
   if (error.message && (
     error.message.includes('Estoque insuficiente') ||
