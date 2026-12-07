@@ -42,6 +42,7 @@ export function CartProvider({ children }: { children: ReactNode }) {
   }, [items]);
 
   const addItem = (incoming: CartItem) => {
+    if (incoming.maxStock <= 0) return;
     setItems((prev) => {
       const existing = prev.find((i) => i.variantId === incoming.variantId);
       if (existing) {

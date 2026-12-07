@@ -128,11 +128,7 @@ export function CatalogSection({
             className="product-card__cta"
             onClick={() => onSelectProduct(product)}
           >
-            {isDemoProduct
-              ? 'Ver demonstração'
-              : totalStock > 0
-                ? 'Selecionar tamanho'
-                : 'Ver detalhes'}
+            {totalStock > 0 ? 'Adicionar ao pedido' : 'Ver detalhes'}
           </button>
         </div>
       </article>

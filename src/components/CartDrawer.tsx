@@ -22,6 +22,8 @@ export function CartDrawer({ settings }: CartDrawerProps) {
   if (!isOpen) return null;
 
   const cleanCep = cep.replace(/\D/g, '');
+  const cleanWaNumber = (settings.whatsapp_number ?? '').replace(/\D/g, '');
+  const hasDirectWaNumber = cleanWaNumber.length >= 10;
 
   const handleCalculateShipping = async () => {
     if (cleanCep.length !== 8) {
@@ -92,8 +94,8 @@ export function CartDrawer({ settings }: CartDrawerProps) {
         const variation = [item.size, item.color].filter(Boolean).join(' · ');
         const skuText = item.sku ? ` [SKU: ${item.sku}]` : '';
         return `• ${item.quantity}x ${item.name}${variation ? ` (${variation})` : ''}${skuText} — ${formatCurrency(
-          item.unitPrice * item.quantity
-        )}`;
+          item.unitPrice
+        )} un. (Subtotal: ${formatCurrency(item.unitPrice * item.quantity)})`;
       }),
       '',
       `Subtotal das peças: ${formatCurrency(subtotal)}`,
@@ -154,11 +156,9 @@ export function CartDrawer({ settings }: CartDrawerProps) {
       });
     }
 
-    const cleanWaNumber = (settings.whatsapp_number ?? '').replace(/\D/g, '');
-    const targetUrl =
-      cleanWaNumber.length >= 10
-        ? `https://wa.me/${cleanWaNumber}?text=${encodeURIComponent(summary)}`
-        : settings.whatsapp_url;
+    const targetUrl = hasDirectWaNumber
+      ? `https://wa.me/${cleanWaNumber}?text=${encodeURIComponent(summary)}`
+      : settings.whatsapp_url;
 
     window.open(targetUrl, '_blank', 'noopener,noreferrer');
   };
@@ -368,18 +368,20 @@ export function CartDrawer({ settings }: CartDrawerProps) {
               </strong>
             </div>
 
-            <div style={{ display: 'flex', gap: 8 }}>
-              <button type="button" className="btn-ghost" onClick={handleCopySummary} style={{ flex: 1 }}>
+            <div style={{ display: 'flex', flexWrap: 'wrap', gap: 8 }}>
+              <button type="button" className="btn-ghost" onClick={handleCopySummary} style={{ flex: '1 1 160px', minHeight: 44 }}>
                 {copied ? <Check size={16} /> : <Copy size={16} />}
-                <span>{copied ? 'Resumo copiado' : 'Copiar resumo'}</span>
+                <span>{copied ? 'Resumo copiado' : 'Copiar resumo do pedido'}</span>
               </button>
-              <button type="button" className="btn-brand" onClick={handleOpenWhatsApp} style={{ flex: 1.4 }}>
-                Enviar no WhatsApp
+              <button type="button" className="btn-brand" onClick={handleOpenWhatsApp} style={{ flex: '1.4 1 190px', minHeight: 44 }}>
+                Enviar pedido pelo WhatsApp
               </button>
             </div>
 
             <p style={{ margin: 0, fontSize: '0.76rem', color: 'var(--paper-subtle)', textAlign: 'center' }}>
-              Disponibilidade, frete e condições finais são confirmados pela loja no WhatsApp.
+              {hasDirectWaNumber
+                ? 'Disponibilidade, frete e condições finais são confirmados pela loja no WhatsApp.'
+                : 'Número direto não configurado: copie o resumo do pedido e envie no link oficial do WhatsApp.'}
             </p>
           </div>
         )}
