@@ -60,6 +60,24 @@ export function AdminPage() {
     setFeedback({ type, text });
   };
 
+  const mapDbError = (code: string | undefined, fallback: string) => {
+    if (code === '23505') return 'Já existe um registro cadastrado com esse identificador.';
+    if (code === '23514') return 'Dados inválidos: confira preço promocional, CEP (8 dígitos) ou dimensões.';
+    if (code === '42501') return 'Sem permissão administrativa para executar esta operação.';
+    return fallback;
+  };
+
+  const removeStorageImageByUrl = async (url: string) => {
+    if (!supabase || !url) return;
+    const marker = '/storage/v1/object/public/product-images/';
+    const idx = url.indexOf(marker);
+    if (idx === -1) return;
+    const objectPath = decodeURIComponent(url.slice(idx + marker.length));
+    if (objectPath) {
+      await supabase.storage.from('product-images').remove([objectPath]);
+    }
+  };
+
   const loadAdminData = useCallback(async () => {
     if (!supabase) return;
     try {
@@ -143,6 +161,7 @@ export function AdminPage() {
       notify('err', 'A imagem WebP deve ter no máximo 5 MB.');
       return;
     }
+    const previousUrl = prodImageUrl;
     const filePath = `products/${Date.now()}-${slugify(file.name.replace(/\.webp$/i, ''))}.webp`;
     const { error } = await supabase.storage.from('product-images').upload(filePath, file, {
       contentType: 'image/webp',
@@ -152,17 +171,32 @@ export function AdminPage() {
       notify('err', 'Não foi possível enviar a imagem para o Storage.');
       return;
     }
+    if (previousUrl) {
+      void removeStorageImageByUrl(previousUrl);
+    }
     const { data } = supabase.storage.from('product-images').getPublicUrl(filePath);
     setProdImageUrl(data.publicUrl);
     notify('ok', 'Imagem WebP enviada com sucesso.');
+  };
+
+  const handleRemoveCurrentImage = async () => {
+    if (!prodImageUrl) return;
+    await removeStorageImageByUrl(prodImageUrl);
+    setProdImageUrl('');
+    notify('ok', 'Imagem removida.');
   };
 
   const handleSaveProduct = async (e: FormEvent) => {
     e.preventDefault();
     if (!supabase) return;
     const priceNum = Number(prodPrice);
+    const promoNum = prodPromoPrice.trim() ? Number(prodPromoPrice) : null;
     if (!prodName.trim() || Number.isNaN(priceNum) || priceNum < 0) {
       notify('err', 'Informe nome e preço válido.');
+      return;
+    }
+    if (promoNum !== null && (Number.isNaN(promoNum) || promoNum < 0 || promoNum > priceNum)) {
+      notify('err', 'O preço promocional deve ser menor ou igual ao preço normal.');
       return;
     }
 
@@ -172,7 +206,7 @@ export function AdminPage() {
       category_id: prodCategoryId || null,
       description: prodDesc.trim(),
       price: priceNum,
-      promo_price: prodPromoPrice.trim() ? Number(prodPromoPrice) : null,
+      promo_price: promoNum,
       image_url: prodImageUrl.trim(),
       weight_grams: prodWeight.trim() ? Number(prodWeight) : null,
       width_cm: prodWidth.trim() ? Number(prodWidth) : null,
@@ -186,12 +220,28 @@ export function AdminPage() {
       : await supabase.from('products').insert(payload);
 
     if (res.error) {
-      notify('err', 'Erro ao salvar produto.');
+      notify('err', mapDbError(res.error.code, 'Erro ao salvar produto.'));
       return;
     }
 
     notify('ok', editingProductId ? 'Produto atualizado.' : 'Produto cadastrado.');
     resetProductForm();
+    void loadAdminData();
+  };
+
+  const handleDeleteProduct = async (p: Product) => {
+    if (!supabase) return;
+    if (!window.confirm(`Excluir permanentemente "${p.name}" e suas variações?`)) return;
+    const { error } = await supabase.from('products').delete().eq('id', p.id);
+    if (error) {
+      notify('err', mapDbError(error.code, 'Erro ao excluir produto.'));
+      return;
+    }
+    if (p.image_url) {
+      void removeStorageImageByUrl(p.image_url);
+    }
+    if (editingProductId === p.id) resetProductForm();
+    notify('ok', 'Produto excluído.');
     void loadAdminData();
   };
 
@@ -265,7 +315,7 @@ export function AdminPage() {
       active: true,
     });
     if (error) {
-      notify('err', 'Erro ao criar categoria.');
+      notify('err', mapDbError(error.code, 'Erro ao criar categoria.'));
       return;
     }
     setCatName('');
@@ -273,11 +323,23 @@ export function AdminPage() {
     void loadAdminData();
   };
 
+  const handleDeleteCategory = async (c: Category) => {
+    if (!supabase) return;
+    if (!window.confirm(`Remover a categoria "${c.name}"?`)) return;
+    const { error } = await supabase.from('categories').delete().eq('id', c.id);
+    if (error) {
+      notify('err', mapDbError(error.code, 'Erro ao remover categoria.'));
+      return;
+    }
+    notify('ok', 'Categoria removida.');
+    void loadAdminData();
+  };
+
   const handleToggleCategory = async (c: Category) => {
     if (!supabase) return;
     const { error } = await supabase.from('categories').update({ active: !c.active }).eq('id', c.id);
     if (error) {
-      notify('err', 'Erro ao atualizar categoria.');
+      notify('err', mapDbError(error.code, 'Erro ao atualizar categoria.'));
       return;
     }
     void loadAdminData();
@@ -286,19 +348,29 @@ export function AdminPage() {
   const handleSaveSettings = async (e: FormEvent) => {
     e.preventDefault();
     if (!supabase) return;
+    const cleanCep = settings.origin_cep.replace(/\D/g, '');
+    const cleanWa = settings.whatsapp_number.replace(/\D/g, '');
+    if (cleanCep && cleanCep.length !== 8) {
+      notify('err', 'O CEP de origem deve ter exatamente 8 dígitos.');
+      return;
+    }
+    if (cleanWa && (cleanWa.length < 10 || cleanWa.length > 15)) {
+      notify('err', 'O número de WhatsApp deve incluir DDI + DDD (10 a 15 dígitos).');
+      return;
+    }
     const { error } = await supabase
       .from('store_settings')
       .update({
         store_name: settings.store_name.trim() || 'USE BM',
         whatsapp_url: settings.whatsapp_url.trim() || 'https://wa.me/message/LNL7WWL6C3G3I1',
-        whatsapp_number: settings.whatsapp_number.replace(/\D/g, ''),
-        origin_cep: settings.origin_cep.replace(/\D/g, ''),
+        whatsapp_number: cleanWa,
+        origin_cep: cleanCep,
         shipping_provider: settings.shipping_provider,
       })
       .eq('id', 1);
 
     if (error) {
-      notify('err', 'Erro ao salvar configurações.');
+      notify('err', mapDbError(error.code, 'Erro ao salvar configurações.'));
       return;
     }
     notify('ok', 'Configurações salvas.');
@@ -502,12 +574,25 @@ export function AdminPage() {
               <div className="admin-form-grid">
                 <div className="field-group">
                   <label htmlFor="prod-img">URL da imagem (WebP)</label>
-                  <input
-                    id="prod-img"
-                    className="field-input"
-                    value={prodImageUrl}
-                    onChange={(e) => setProdImageUrl(e.target.value)}
-                  />
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <input
+                      id="prod-img"
+                      className="field-input"
+                      value={prodImageUrl}
+                      onChange={(e) => setProdImageUrl(e.target.value)}
+                    />
+                    {prodImageUrl && (
+                      <button
+                        type="button"
+                        className="btn-ghost"
+                        onClick={() => void handleRemoveCurrentImage()}
+                        title="Remover imagem"
+                        aria-label="Remover imagem"
+                      >
+                        <Trash2 size={15} />
+                      </button>
+                    )}
+                  </div>
                 </div>
                 <div className="field-group">
                   <label htmlFor="prod-upload">Ou enviar arquivo .webp</label>
@@ -580,6 +665,14 @@ export function AdminPage() {
                       >
                         <Plus size={15} />
                         <span>Variação</span>
+                      </button>
+                      <button
+                        type="button"
+                        className="btn-ghost"
+                        onClick={() => void handleDeleteProduct(p)}
+                        aria-label={`Excluir ${p.name}`}
+                      >
+                        <Trash2 size={15} />
                       </button>
                     </div>
                   </div>
@@ -712,9 +805,19 @@ export function AdminPage() {
                   <span>
                     {c.name} <small style={{ color: 'var(--paper-subtle)' }}>({c.active ? 'Ativa' : 'Inativa'})</small>
                   </span>
-                  <button type="button" className="btn-ghost" onClick={() => handleToggleCategory(c)}>
-                    {c.active ? 'Desativar' : 'Ativar'}
-                  </button>
+                  <div style={{ display: 'flex', gap: 8 }}>
+                    <button type="button" className="btn-ghost" onClick={() => handleToggleCategory(c)}>
+                      {c.active ? 'Desativar' : 'Ativar'}
+                    </button>
+                    <button
+                      type="button"
+                      className="btn-ghost"
+                      onClick={() => void handleDeleteCategory(c)}
+                      aria-label={`Remover categoria ${c.name}`}
+                    >
+                      <Trash2 size={15} />
+                    </button>
+                  </div>
                 </div>
               ))}
             </div>
