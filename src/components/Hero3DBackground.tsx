@@ -3,18 +3,51 @@ import { useEffect, useRef } from 'react';
 interface MeshVertex {
   u: number;
   v: number;
-  ring: number;
-  spoke: number;
   isGold: boolean;
 }
 
 interface ProjectedPoint {
   x: number;
   y: number;
-  z: number;
   scale: number;
   isGold: boolean;
   shimmer: number;
+}
+
+function buildPrismaticMesh(mobile: boolean) {
+  const rings = mobile ? 12 : 16;
+  const spokes = mobile ? 24 : 32;
+  const vertices: MeshVertex[] = [];
+  const edges: [number, number, boolean][] = [];
+
+  for (let r = 0; r < rings; r += 1) {
+    const u = (r + 1) / rings;
+    for (let s = 0; s < spokes; s += 1) {
+      const v = (s / spokes) * Math.PI * 2;
+      vertices.push({
+        u,
+        v,
+        isGold: (r + s) % 3 === 0,
+      });
+    }
+  }
+
+  const idxAt = (r: number, s: number) => r * spokes + ((s + spokes) % spokes);
+
+  for (let r = 0; r < rings; r += 1) {
+    for (let s = 0; s < spokes; s += 1) {
+      const curr = idxAt(r, s);
+      edges.push([curr, idxAt(r, s + 1), r % 2 === 0]);
+      if (r < rings - 1) {
+        edges.push([curr, idxAt(r + 1, s), s % 3 === 0]);
+        if ((r + s) % 2 === 0) {
+          edges.push([curr, idxAt(r + 1, s + 1), true]);
+        }
+      }
+    }
+  }
+
+  return { vertices, edges };
 }
 
 export function Hero3DBackground() {
@@ -26,147 +59,96 @@ export function Hero3DBackground() {
 
     const canvas = document.createElement('canvas');
     canvas.className = 'hero__webgl-canvas';
-    const ctx = canvas.getContext('2d');
+    const ctx = canvas.getContext('2d', { alpha: false });
     if (!ctx) return;
 
     container.appendChild(canvas);
 
-    const prefersReduced =
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-    const hasFinePointer =
-      typeof window.matchMedia === 'function' &&
-      window.matchMedia('(pointer: fine)').matches;
+    const reducedMotionMql =
+      typeof window.matchMedia === 'function'
+        ? window.matchMedia('(prefers-reduced-motion: reduce)')
+        : null;
+    const finePointerMql =
+      typeof window.matchMedia === 'function' ? window.matchMedia('(pointer: fine)') : null;
 
-    let width = container.clientWidth || window.innerWidth;
-    let height = container.clientHeight || 680;
+    let prefersReduced = reducedMotionMql?.matches ?? false;
+    const hasFinePointer = finePointerMql?.matches ?? false;
+
+    let width = Math.max(1, container.clientWidth || window.innerWidth);
+    let height = Math.max(1, container.clientHeight || 680);
     let isMobile = width < 768;
 
-    const updateSize = () => {
-      width = container.clientWidth || window.innerWidth;
-      height = container.clientHeight || 680;
-      isMobile = width < 768;
-      const dpr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2);
-      canvas.width = Math.max(1, Math.floor(width * dpr));
-      canvas.height = Math.max(1, Math.floor(height * dpr));
-      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
-    };
-
-    updateSize();
-
-    // Malha paramétrica 3D inspirada no efeito Prismatic (teia curva geométrica)
-    const rings = isMobile ? 11 : 16;
-    const spokes = isMobile ? 22 : 30;
-    const vertices: MeshVertex[] = [];
-    const edges: [number, number, boolean][] = [];
-
-    for (let r = 0; r < rings; r += 1) {
-      const u = (r + 1) / rings;
-      for (let s = 0; s < spokes; s += 1) {
-        const v = (s / spokes) * Math.PI * 2;
-        vertices.push({
-          u,
-          v,
-          ring: r,
-          spoke: s,
-          isGold: (r + s) % 3 === 0,
-        });
-      }
-    }
-
-    const idxAt = (r: number, s: number) => r * spokes + ((s + spokes) % spokes);
-
-    for (let r = 0; r < rings; r += 1) {
-      for (let s = 0; s < spokes; s += 1) {
-        const curr = idxAt(r, s);
-        // Fio circunferencial curvo
-        edges.push([curr, idxAt(r, s + 1), r % 2 === 0]);
-        if (r < rings - 1) {
-          // Fio radial com leve torção prismática
-          edges.push([curr, idxAt(r + 1, s), s % 3 === 0]);
-          if ((r + s) % 2 === 0) {
-            edges.push([curr, idxAt(r + 1, s + 1), true]);
-          }
-        }
-      }
-    }
+    let mesh = buildPrismaticMesh(isMobile);
+    let projected: ProjectedPoint[] = new Array(mesh.vertices.length);
 
     let pointerX = 0;
     let pointerY = 0;
     let smoothX = 0;
     let smoothY = 0;
-    let isVisible = !document.hidden;
+    let inViewport = true;
     let disposed = false;
     let rafId = 0;
-
-    const onPointerMove = (e: PointerEvent) => {
-      if (!hasFinePointer || prefersReduced) return;
-      pointerX = (e.clientX / window.innerWidth - 0.5) * 0.42;
-      pointerY = (e.clientY / window.innerHeight - 0.5) * 0.3;
-    };
-
-    const projected: ProjectedPoint[] = new Array(vertices.length);
+    let currentT = 0.8;
 
     const renderFrame = (t: number) => {
+      currentT = t;
       ctx.fillStyle = '#050507';
       ctx.fillRect(0, 0, width, height);
 
       const cx = width * 0.5;
       const cy = height * 0.5;
-      const baseRadius = Math.hypot(width, height) * (isMobile ? 0.68 : 0.62);
-      const focal = isMobile ? 560 : 720;
+      const baseRadius = Math.hypot(width, height) * (isMobile ? 0.58 : 0.54);
+      const focal = isMobile ? 620 : 780;
 
       smoothX += (pointerX - smoothX) * 0.05;
       smoothY += (pointerY - smoothY) * 0.05;
 
-      const rotX = -0.52 + Math.sin(t * 0.22) * 0.08 - smoothY * 0.4;
-      const rotY = Math.sin(t * 0.16) * 0.14 + smoothX * 0.5;
+      const rotX = -0.5 + Math.sin(t * 0.22) * 0.07 - smoothY * 0.35;
+      const rotY = Math.sin(t * 0.16) * 0.12 + smoothX * 0.45;
       const cosX = Math.cos(rotX);
       const sinX = Math.sin(rotX);
       const cosY = Math.cos(rotY);
       const sinY = Math.sin(rotY);
 
+      const { vertices, edges } = mesh;
+
       for (let i = 0; i < vertices.length; i += 1) {
         const vert = vertices[i];
-        const twist = vert.u * 0.72 + Math.sin(t * 0.35 + vert.u * 3.1) * 0.14;
+        const twist = vert.u * 0.7 + Math.sin(t * 0.34 + vert.u * 3.0) * 0.12;
         const angle = vert.v + twist;
 
-        // Forma prismática fluida com profundidade curva
-        const radius = vert.u * baseRadius * (1 + 0.08 * Math.sin(vert.v * 3 + t * 0.5));
-        const px = Math.cos(angle) * radius * 1.24;
-        const py = Math.sin(angle) * radius * 0.92;
+        const radius = vert.u * baseRadius * (1 + 0.07 * Math.sin(vert.v * 3 + t * 0.48));
+        const px = Math.cos(angle) * radius * 1.18;
+        const py = Math.sin(angle) * radius * 0.9;
         const pz =
-          Math.sin(vert.u * Math.PI * 1.5 - t * 0.55) * (isMobile ? 95 : 135) +
-          Math.cos(vert.v * 3 + t * 0.4) * 42 -
-          (1 - vert.u) * 85;
+          Math.sin(vert.u * Math.PI * 1.45 - t * 0.52) * (isMobile ? 75 : 110) +
+          Math.cos(vert.v * 3 + t * 0.38) * 34 -
+          (1 - vert.u) * 70;
 
-        // Rotação Y depois X
         const x1 = px * cosY - pz * sinY;
         const z1 = px * sinY + pz * cosY;
         const y2 = py * cosX - z1 * sinX;
         const z2 = py * sinX + z1 * cosX;
 
-        const zCam = z2 + focal + 120;
-        const scale = focal / Math.max(120, zCam);
+        const zCam = z2 + focal + 360;
+        const scale = focal / Math.max(260, zCam);
 
         projected[i] = {
           x: cx + x1 * scale,
           y: cy + y2 * scale,
-          z: z2,
           scale,
           isGold: vert.isGold,
-          shimmer: 0.45 + 0.55 * Math.sin(t * 1.15 - vert.u * 4.2 + vert.v * 2),
+          shimmer: 0.45 + 0.55 * Math.sin(t * 1.1 - vert.u * 4.0 + vert.v * 2),
         };
       }
 
-      // Desenha fios da teia prismática
       ctx.lineCap = 'round';
       for (let e = 0; e < edges.length; e += 1) {
         const [aIdx, bIdx, goldHint] = edges[e];
         const a = projected[aIdx];
         const b = projected[bIdx];
 
-        const depthFactor = Math.max(0.18, Math.min(1, ((a.scale + b.scale) * 0.5 - 0.5) * 1.45));
+        const depthFactor = Math.max(0.2, Math.min(1, ((a.scale + b.scale) * 0.5 - 0.42) * 1.5));
         const light = (a.shimmer + b.shimmer) * 0.5;
         const alpha = depthFactor * (0.24 + light * 0.44);
 
@@ -180,11 +162,10 @@ export function Hero3DBackground() {
         ctx.stroke();
       }
 
-      // Desenha nós luminosos sutis nos cruzamentos frontais
       for (let i = 0; i < projected.length; i += 1) {
         const p = projected[i];
-        if (p.scale < 0.74) continue;
-        const nodeAlpha = Math.min(0.92, (p.scale - 0.72) * 1.65 * p.shimmer);
+        if (p.scale < 0.66) continue;
+        const nodeAlpha = Math.min(0.92, (p.scale - 0.64) * 1.65 * p.shimmer);
         if (nodeAlpha <= 0.05) continue;
 
         ctx.beginPath();
@@ -196,42 +177,94 @@ export function Hero3DBackground() {
       }
     };
 
-    // Primeiro quadro estático imediato (garante visualização mesmo em reduced motion)
-    renderFrame(0.8);
+    const updateSize = () => {
+      const nextWidth = Math.max(1, container.clientWidth || window.innerWidth);
+      const nextHeight = Math.max(1, container.clientHeight || 680);
+      const nextMobile = nextWidth < 768;
 
-    const startTime = performance.now();
-    const loop = (now: number) => {
-      if (disposed) return;
-      rafId = window.requestAnimationFrame(loop);
-      if (!isVisible) return;
-      const elapsed = (now - startTime) * 0.001;
-      renderFrame(0.8 + elapsed);
+      width = nextWidth;
+      height = nextHeight;
+
+      if (nextMobile !== isMobile) {
+        isMobile = nextMobile;
+        mesh = buildPrismaticMesh(isMobile);
+        projected = new Array(mesh.vertices.length);
+      }
+
+      const dpr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2);
+      canvas.width = Math.max(1, Math.floor(width * dpr));
+      canvas.height = Math.max(1, Math.floor(height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+
+      // Re-desenha imediatamente após redimensionar para evitar quadro branco/piscada
+      renderFrame(currentT);
     };
 
-    if (!prefersReduced) {
+    updateSize();
+
+    let lastNow = performance.now();
+    const shouldRun = () => !disposed && !prefersReduced && inViewport && !document.hidden;
+
+    const loop = (now: number) => {
+      if (!shouldRun()) {
+        rafId = 0;
+        return;
+      }
+      const dt = Math.min(0.05, Math.max(0, (now - lastNow) * 0.001));
+      lastNow = now;
+      renderFrame(currentT + dt);
       rafId = window.requestAnimationFrame(loop);
-    }
+    };
+
+    const syncAnimation = () => {
+      if (shouldRun()) {
+        if (!rafId) {
+          lastNow = performance.now();
+          rafId = window.requestAnimationFrame(loop);
+        }
+      } else if (rafId) {
+        window.cancelAnimationFrame(rafId);
+        rafId = 0;
+      }
+    };
+
+    syncAnimation();
+
+    const onPointerMove = (e: PointerEvent) => {
+      if (!hasFinePointer || prefersReduced) return;
+      pointerX = (e.clientX / window.innerWidth - 0.5) * 0.42;
+      pointerY = (e.clientY / window.innerHeight - 0.5) * 0.3;
+    };
 
     const resizeObs = new ResizeObserver(() => {
       updateSize();
-      if (prefersReduced) renderFrame(0.8);
     });
     resizeObs.observe(container);
 
     const intersectObs = new IntersectionObserver(
       (entries) => {
-        isVisible = (entries[0]?.isIntersecting ?? true) && !document.hidden;
+        inViewport = entries[0]?.isIntersecting ?? true;
+        syncAnimation();
       },
-      { threshold: 0.05 }
+      { threshold: 0.01 }
     );
     intersectObs.observe(container);
 
     const onVisibility = () => {
-      isVisible = !document.hidden;
+      syncAnimation();
     };
     document.addEventListener('visibilitychange', onVisibility);
 
-    if (hasFinePointer && !prefersReduced) {
+    const onReducedMotionChange = (e: MediaQueryListEvent) => {
+      prefersReduced = e.matches;
+      if (prefersReduced) {
+        renderFrame(0.8);
+      }
+      syncAnimation();
+    };
+    reducedMotionMql?.addEventListener('change', onReducedMotionChange);
+
+    if (hasFinePointer) {
       window.addEventListener('pointermove', onPointerMove, { passive: true });
     }
 
@@ -241,6 +274,7 @@ export function Hero3DBackground() {
       resizeObs.disconnect();
       intersectObs.disconnect();
       document.removeEventListener('visibilitychange', onVisibility);
+      reducedMotionMql?.removeEventListener('change', onReducedMotionChange);
       window.removeEventListener('pointermove', onPointerMove);
       if (canvas.parentNode === container) {
         container.removeChild(canvas);

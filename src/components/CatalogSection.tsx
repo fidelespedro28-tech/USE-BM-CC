@@ -67,11 +67,17 @@ export function CatalogSection({
 
   const renderProductCard = (product: Product) => {
     const variants = product.variants ?? [];
+    const isDemoProduct =
+      product.slug.startsWith('demo-') || variants.some((v) => v.sku?.startsWith('DEMO-'));
     const totalStock = variants.reduce((sum, v) => sum + v.stock, 0);
     const displayPrice = product.promo_price ?? product.price;
     const categoryLabel = product.category_id ? categoryMap.get(product.category_id) : undefined;
     const availableSizes = Array.from(
-      new Set(variants.filter((v) => v.stock > 0 && v.size).map((v) => v.size))
+      new Set(
+        variants
+          .filter((v) => (isDemoProduct ? Boolean(v.size) : v.stock > 0 && v.size))
+          .map((v) => v.size)
+      )
     );
 
     return (
@@ -93,7 +99,11 @@ export function CatalogSection({
         </div>
 
         <div className="product-card__body">
-          {categoryLabel && <span className="product-card__cat">{categoryLabel}</span>}
+          {isDemoProduct ? (
+            <span className="product-card__demo-badge">DEMONSTRAÇÃO</span>
+          ) : (
+            categoryLabel && <span className="product-card__cat">{categoryLabel}</span>
+          )}
           <h3 className="product-card__title">{product.name}</h3>
 
           <div className="product-card__prices">
@@ -118,7 +128,11 @@ export function CatalogSection({
             className="product-card__cta"
             onClick={() => onSelectProduct(product)}
           >
-            {totalStock > 0 ? 'Selecionar tamanho' : 'Ver detalhes'}
+            {isDemoProduct
+              ? 'Ver demonstração'
+              : totalStock > 0
+                ? 'Selecionar tamanho'
+                : 'Ver detalhes'}
           </button>
         </div>
       </article>
@@ -268,14 +282,14 @@ export function CatalogSection({
                     >
                       {group.items.length > 0
                         ? group.items.map(renderProductCard)
-                        : [1, 2, 3, 4].map((slot) => renderEmptySlot(`slot-${group.id}-${slot}`))}
+                        : renderEmptySlot(`slot-${group.id}-1`)}
                     </div>
                   </section>
                 ))}
               </div>
             ) : (
               <div className="product-rail" tabIndex={0} aria-label="Vitrine de peças">
-                {[1, 2, 3, 4].map((slot) => renderEmptySlot(`slot-default-${slot}`))}
+                {renderEmptySlot('slot-default-1')}
               </div>
             )}
           </>

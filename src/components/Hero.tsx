@@ -50,8 +50,6 @@ export function Hero({ whatsappUrl }: { whatsappUrl: string }) {
           />
         </div>
 
-        <p className="hero__eyebrow">USE BM · Moda Masculina · Varejo</p>
-
         <h1 className="hero__title">
           Catálogo oficial <span>de peças.</span>
         </h1>

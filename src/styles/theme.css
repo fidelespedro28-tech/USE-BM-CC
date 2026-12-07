@@ -868,6 +868,20 @@ a {
   font-weight: 600;
 }
 
+.product-card__demo-badge {
+  display: inline-block;
+  align-self: flex-start;
+  padding: 2px 7px;
+  border-radius: 999px;
+  border: 1px solid rgba(201, 162, 77, 0.35);
+  background: rgba(201, 162, 77, 0.1);
+  color: var(--brand-300);
+  font-size: 0.62rem;
+  font-weight: 700;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+}
+
 .product-card__sizes {
   display: flex;
   flex-wrap: wrap;
