@@ -56,15 +56,32 @@ export function AuthProvider({ children }: { children: ReactNode }) {
     return () => subscription.subscription.unsubscribe();
   }, [checkAdminRole]);
 
-  const signIn = async (email: string, password: string) => {
+  const signIn = async (username: string, password: string) => {
     if (!supabase) {
       return { error: 'Supabase não configurado neste ambiente.' };
     }
 
-    const { error } = await supabase.auth.signInWithPassword({ email, password });
-    if (error) {
-      return { error: 'E-mail ou senha inválidos.' };
+    const { data, error } = await supabase.functions.invoke<{
+      access_token?: string;
+      refresh_token?: string;
+      error?: string;
+    }>('admin-login', {
+      body: { username: username.trim(), password },
+    });
+
+    if (error || !data?.access_token || !data?.refresh_token) {
+      return { error: data?.error || 'Usuário ou senha inválidos.' };
     }
+
+    const { error: sessionError } = await supabase.auth.setSession({
+      access_token: data.access_token,
+      refresh_token: data.refresh_token,
+    });
+
+    if (sessionError) {
+      return { error: 'Não foi possível iniciar a sessão administrativa.' };
+    }
+
     return { error: null };
   };
 

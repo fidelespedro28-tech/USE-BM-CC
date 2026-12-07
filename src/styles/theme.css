@@ -767,7 +767,7 @@ a {
 }
 
 .product-rail__card {
-  flex: 0 0 clamp(168px, 22vw, 244px);
+  flex: 0 0 clamp(220px, 18vw, 244px);
   scroll-snap-align: start;
 }
 
@@ -781,8 +781,7 @@ a {
   }
 
   .product-rail__card {
-    flex: 0 0 46%;
-    min-width: 158px;
+    flex: 0 0 clamp(220px, 70vw, 252px);
   }
 }
 

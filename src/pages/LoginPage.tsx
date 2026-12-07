@@ -5,7 +5,7 @@ import { useAuth } from '../context/AuthContext';
 export function LoginPage() {
   const { session, loading, isSupabaseConfigured, signIn } = useAuth();
   const location = useLocation();
-  const [email, setEmail] = useState('');
+  const [username, setUsername] = useState('');
   const [password, setPassword] = useState('');
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState<string | null>(null);
@@ -19,8 +19,8 @@ export function LoginPage() {
           <div className="admin-panel">
             <h1 style={{ marginTop: 0 }}>Login · USE BM</h1>
             <p style={{ color: 'var(--paper-muted)' }}>
-              Configure <code>VITE_SUPABASE_URL</code> e <code>VITE_SUPABASE_ANON_KEY</code> para habilitar o login via
-              Supabase Auth.
+              Configure <code>VITE_SUPABASE_URL</code> e <code>VITE_SUPABASE_ANON_KEY</code> para habilitar o login
+              administrativo.
             </p>
             <Link to="/" className="btn-ghost">
               Voltar ao catálogo
@@ -39,7 +39,7 @@ export function LoginPage() {
     e.preventDefault();
     setError(null);
     setSubmitting(true);
-    const res = await signIn(email.trim(), password);
+    const res = await signIn(username.trim(), password);
     if (res.error) setError(res.error);
     setSubmitting(false);
   };
@@ -50,7 +50,7 @@ export function LoginPage() {
         <div className="admin-panel">
           <h1 style={{ margin: '0 0 8px', fontSize: '1.5rem' }}>Acesso Administrativo · USE BM</h1>
           <p style={{ margin: '0 0 20px', color: 'var(--paper-muted)', fontSize: '0.9rem' }}>
-            Entre com sua conta autorizada via Supabase Auth.
+            Entre com o usuário e a senha do painel administrativo.
           </p>
 
           {error && (
@@ -69,15 +69,15 @@ export function LoginPage() {
 
           <form onSubmit={handleSubmit} style={{ display: 'grid', gap: 14 }}>
             <div className="field-group">
-              <label htmlFor="login-email">E-mail</label>
+              <label htmlFor="login-username">Usuário</label>
               <input
-                id="login-email"
-                type="email"
+                id="login-username"
+                type="text"
                 required
-                autoComplete="email"
+                autoComplete="username"
                 className="field-input"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
+                value={username}
+                onChange={(e) => setUsername(e.target.value)}
               />
             </div>
 

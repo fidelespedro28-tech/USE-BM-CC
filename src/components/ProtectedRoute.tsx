@@ -51,8 +51,8 @@ export function ProtectedRoute({ children, requireAdmin = false }: ProtectedRout
           <div className="admin-panel" style={{ display: 'grid', gap: 14 }}>
             <h1 style={{ margin: 0, fontSize: '1.4rem' }}>Acesso administrativo não autorizado</h1>
             <p style={{ margin: 0, color: 'var(--paper-muted)', fontSize: '0.92rem' }}>
-              A conta <strong>{user?.email}</strong> está autenticada, mas não consta como administradora em{' '}
-              <code>public.admin_users</code>.
+              A conta <strong>{(user?.user_metadata?.username as string | undefined) || 'atual'}</strong> está autenticada,
+              mas não consta como administradora em <code>public.admin_users</code>.
             </p>
             <div style={{ display: 'flex', gap: 10 }}>
               <button type="button" className="btn-brand" onClick={() => void signOut()}>

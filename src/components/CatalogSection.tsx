@@ -153,10 +153,10 @@ export function CatalogSection({
     <section id="catalogo" className="section section--catalog">
       <div className="container">
         <div className="section-head">
-          <p className="section-head__eyebrow">Curadoria USE BM</p>
-          <h2 className="section-head__title">Peças por categoria</h2>
+          <p className="section-head__eyebrow">Catálogo</p>
+          <h2 className="section-head__title">Curadoria USE BM</h2>
           <p className="section-head__desc">
-            Explore os trilhos horizontais por categoria, escolha sua variação e monte o pedido.
+            Explore a seleção da USE BM e descubra peças que acompanham o seu jeito de vestir.
           </p>
         </div>
 
