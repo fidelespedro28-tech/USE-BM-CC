@@ -113,8 +113,8 @@ export function Hero3DBackground() {
 
       const cx = width * 0.5;
       const cy = height * 0.5;
-      const baseRadius = Math.min(width, height) * (isMobile ? 0.56 : 0.62);
-      const focal = isMobile ? 540 : 680;
+      const baseRadius = Math.hypot(width, height) * (isMobile ? 0.68 : 0.62);
+      const focal = isMobile ? 560 : 720;
 
       smoothX += (pointerX - smoothX) * 0.05;
       smoothY += (pointerY - smoothY) * 0.05;

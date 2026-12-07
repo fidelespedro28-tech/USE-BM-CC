@@ -723,6 +723,69 @@ a {
   color: var(--brand-300);
 }
 
+.rail-controls {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.rail-btn {
+  width: 34px;
+  height: 34px;
+  border-radius: 999px;
+  border: 1px solid var(--edge);
+  background: rgba(255, 255, 255, 0.03);
+  color: var(--text-100);
+  display: grid;
+  place-items: center;
+  cursor: pointer;
+  transition: border-color 160ms var(--ease-out), background 160ms var(--ease-out), transform 160ms var(--ease-out);
+}
+
+.rail-btn:hover {
+  border-color: rgba(203, 191, 166, 0.45);
+  background: rgba(255, 255, 255, 0.07);
+}
+
+.rail-btn:focus-visible {
+  outline: 2px solid var(--brand-300);
+  outline-offset: 2px;
+}
+
+.product-rail {
+  display: flex;
+  gap: 16px;
+  overflow-x: auto;
+  scroll-snap-type: x mandatory;
+  -webkit-overflow-scrolling: touch;
+  scrollbar-width: none;
+  padding: 4px 2px 10px;
+}
+
+.product-rail::-webkit-scrollbar {
+  display: none;
+}
+
+.product-rail__card {
+  flex: 0 0 clamp(168px, 22vw, 244px);
+  scroll-snap-align: start;
+}
+
+@media (max-width: 639px) {
+  .rail-controls {
+    display: none;
+  }
+
+  .product-rail {
+    gap: 12px;
+  }
+
+  .product-rail__card {
+    flex: 0 0 46%;
+    min-width: 158px;
+  }
+}
+
 /* Grid de Produtos (compacto estilo catálogo editorial) */
 .product-grid {
   display: grid;

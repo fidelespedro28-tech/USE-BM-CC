@@ -1,5 +1,5 @@
-import { useMemo, useState } from 'react';
-import { Search } from 'lucide-react';
+import { useMemo, useRef, useState } from 'react';
+import { ChevronLeft, ChevronRight, Search } from 'lucide-react';
 import { formatCurrency } from '../lib/format';
 import type { Category, Product } from '../types/catalog';
 
@@ -20,12 +20,12 @@ export function CatalogSection({
   loading,
   error,
   whatsappUrl,
-  isSupabaseConfigured,
   isDemoMode = false,
   onSelectProduct,
 }: CatalogSectionProps) {
   const [selectedCategory, setSelectedCategory] = useState<string>('all');
   const [searchTerm, setSearchTerm] = useState('');
+  const railRefs = useRef<Record<string, HTMLDivElement | null>>({});
 
   const categoryMap = useMemo(
     () => new Map(categories.map((c) => [c.id, c.name])),
@@ -42,28 +42,28 @@ export function CatalogSection({
     });
   }, [products, selectedCategory, searchTerm]);
 
-  const groupedByCategory = useMemo(() => {
-    if (selectedCategory !== 'all' || searchTerm.trim() !== '' || categories.length === 0) {
-      return null;
-    }
+  const scrollRail = (groupId: string, direction: -1 | 1) => {
+    const rail = railRefs.current[groupId];
+    if (!rail) return;
+    const step = Math.max(240, Math.floor(rail.clientWidth * 0.72));
+    rail.scrollBy({ left: direction * step, behavior: 'smooth' });
+  };
 
-    const groups: { id: string; name: string; items: Product[] }[] = [];
-    for (const cat of categories) {
-      const items = filteredProducts.filter((p) => p.category_id === cat.id);
-      if (items.length > 0) {
-        groups.push({ id: cat.id, name: cat.name, items });
-      }
-    }
-
-    const uncategorized = filteredProducts.filter(
-      (p) => !p.category_id || !categoryMap.has(p.category_id)
-    );
-    if (uncategorized.length > 0) {
-      groups.push({ id: 'outros', name: 'Outras peças', items: uncategorized });
-    }
-
-    return groups;
-  }, [selectedCategory, searchTerm, categories, filteredProducts, categoryMap]);
+  const renderEmptySlot = (slotKey: string) => (
+    <article key={slotKey} className="product-card product-card--empty product-rail__card">
+      <div className="product-card__media product-card__media--empty">
+        <div className="product-card__placeholder">
+          <span>USE BM</span>
+        </div>
+      </div>
+      <div className="product-card__body">
+        <span className="product-card__cat">Espaço reservado</span>
+        <h3 className="product-card__title" style={{ color: 'var(--paper-muted)' }}>
+          Aguardando cadastro
+        </h3>
+      </div>
+    </article>
+  );
 
   const renderProductCard = (product: Product) => {
     const variants = product.variants ?? [];
@@ -75,7 +75,7 @@ export function CatalogSection({
     );
 
     return (
-      <article key={product.id} className="product-card">
+      <article key={product.id} className="product-card product-rail__card">
         <div className="product-card__media" onClick={() => onSelectProduct(product)}>
           {product.image_url ? (
             <img
@@ -125,31 +125,38 @@ export function CatalogSection({
     );
   };
 
-  const renderEmptySlot = (slotKey: string) => (
-    <article key={slotKey} className="product-card product-card--empty">
-      <div className="product-card__media product-card__media--empty">
-        <div className="product-card__placeholder">
-          <span>USE BM</span>
-        </div>
-      </div>
-      <div className="product-card__body">
-        <span className="product-card__cat">Espaço reservado</span>
-        <h3 className="product-card__title" style={{ color: 'var(--paper-muted)' }}>
-          Aguardando cadastro
-        </h3>
-        <p className="product-card__empty-note">Peça disponível assim que publicada no painel.</p>
-      </div>
-    </article>
-  );
+  const sectionsToRender = useMemo(() => {
+    const visibleCategories =
+      selectedCategory === 'all'
+        ? categories
+        : categories.filter((c) => c.id === selectedCategory);
+
+    const groups: { id: string; name: string; items: Product[] }[] = visibleCategories.map((cat) => ({
+      id: cat.id,
+      name: cat.name,
+      items: filteredProducts.filter((p) => p.category_id === cat.id),
+    }));
+
+    if (selectedCategory === 'all') {
+      const uncategorized = filteredProducts.filter(
+        (p) => !p.category_id || !categoryMap.has(p.category_id)
+      );
+      if (uncategorized.length > 0) {
+        groups.push({ id: 'outros', name: 'Outras peças', items: uncategorized });
+      }
+    }
+
+    return groups;
+  }, [categories, selectedCategory, filteredProducts, categoryMap]);
 
   return (
     <section id="catalogo" className="section section--catalog">
       <div className="container">
         <div className="section-head">
           <p className="section-head__eyebrow">Curadoria USE BM</p>
-          <h2 className="section-head__title">Peças disponíveis no catálogo</h2>
+          <h2 className="section-head__title">Peças por categoria</h2>
           <p className="section-head__desc">
-            Selecione o modelo, confira os tamanhos disponíveis e monte seu pedido para atendimento direto no WhatsApp.
+            Explore os trilhos horizontais por categoria, escolha sua variação e monte o pedido.
           </p>
         </div>
 
@@ -163,7 +170,7 @@ export function CatalogSection({
         {loading && (
           <div className="state-surface">
             <h3>Carregando catálogo...</h3>
-            <p>Buscando peças e variações atualizadas.</p>
+            <p>Buscando categorias e peças atualizadas.</p>
           </div>
         )}
 
@@ -177,43 +184,7 @@ export function CatalogSection({
           </div>
         )}
 
-        {!loading && !error && products.length === 0 && (
-          <div style={{ display: 'grid', gap: 28 }}>
-            <div className="empty-status-line" role="status">
-              <span>
-                {isSupabaseConfigured
-                  ? 'Catálogo em atualização — nenhuma peça publicada no momento.'
-                  : 'Catálogo aguardando conexão — exibindo estrutura de vitrine.'}
-              </span>
-              <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" className="empty-status-link">
-                Consultar no WhatsApp
-              </a>
-            </div>
-
-            {categories.length > 0 ? (
-              <div className="category-groups">
-                {categories.slice(0, 3).map((cat) => (
-                  <div key={cat.id} className="category-group">
-                    <div className="category-group__head">
-                      <h3 className="category-group__title">{cat.name}</h3>
-                      <span className="category-group__count">Em atualização</span>
-                    </div>
-                    <div className="product-grid">
-                      {renderEmptySlot(`slot-${cat.id}-1`)}
-                      {renderEmptySlot(`slot-${cat.id}-2`)}
-                    </div>
-                  </div>
-                ))}
-              </div>
-            ) : (
-              <div className="product-grid">
-                {[1, 2, 3, 4].map((idx) => renderEmptySlot(`slot-empty-${idx}`))}
-              </div>
-            )}
-          </div>
-        )}
-
-        {!loading && !error && products.length > 0 && (
+        {!loading && !error && (
           <>
             {(categories.length > 0 || products.length > 3) && (
               <div className="catalog-controls">
@@ -236,58 +207,76 @@ export function CatalogSection({
                       className={`category-tab ${selectedCategory === 'all' ? 'category-tab--active' : ''}`}
                       onClick={() => setSelectedCategory('all')}
                     >
-                      Todas ({products.length})
+                      Todas
                     </button>
-                    {categories.map((cat) => {
-                      const count = products.filter((p) => p.category_id === cat.id).length;
-                      if (count === 0) return null;
-                      return (
-                        <button
-                          key={cat.id}
-                          type="button"
-                          className={`category-tab ${selectedCategory === cat.id ? 'category-tab--active' : ''}`}
-                          onClick={() => setSelectedCategory(cat.id)}
-                        >
-                          {cat.name} ({count})
-                        </button>
-                      );
-                    })}
+                    {categories.map((cat) => (
+                      <button
+                        key={cat.id}
+                        type="button"
+                        className={`category-tab ${selectedCategory === cat.id ? 'category-tab--active' : ''}`}
+                        onClick={() => setSelectedCategory(cat.id)}
+                      >
+                        {cat.name}
+                      </button>
+                    ))}
                   </div>
                 )}
               </div>
             )}
 
-            {filteredProducts.length === 0 ? (
-              <div className="state-surface">
-                <h3>Nenhuma peça encontrada</h3>
-                <p>Tente outro termo ou limpe os filtros para ver as peças disponíveis.</p>
-                <button
-                  type="button"
-                  className="btn-ghost"
-                  onClick={() => {
-                    setSelectedCategory('all');
-                    setSearchTerm('');
-                  }}
-                >
-                  Mostrar todas as peças
-                </button>
-              </div>
-            ) : groupedByCategory ? (
+            {sectionsToRender.length > 0 ? (
               <div className="category-groups">
-                {groupedByCategory.map((group) => (
-                  <div key={group.id} className="category-group">
+                {sectionsToRender.map((group) => (
+                  <section key={group.id} className="category-group" aria-label={group.name}>
                     <div className="category-group__head">
-                      <h3 className="category-group__title">{group.name}</h3>
-                      <span className="category-group__count">
-                        {group.items.length} {group.items.length === 1 ? 'peça' : 'peças'}
-                      </span>
+                      <div>
+                        <h3 className="category-group__title">{group.name}</h3>
+                        {group.items.length > 0 && (
+                          <span className="category-group__count">
+                            {group.items.length} {group.items.length === 1 ? 'peça' : 'peças'}
+                          </span>
+                        )}
+                      </div>
+
+                      <div className="rail-controls">
+                        <button
+                          type="button"
+                          className="rail-btn"
+                          onClick={() => scrollRail(group.id, -1)}
+                          aria-label={`Rolar ${group.name} para a esquerda`}
+                        >
+                          <ChevronLeft size={16} />
+                        </button>
+                        <button
+                          type="button"
+                          className="rail-btn"
+                          onClick={() => scrollRail(group.id, 1)}
+                          aria-label={`Rolar ${group.name} para a direita`}
+                        >
+                          <ChevronRight size={16} />
+                        </button>
+                      </div>
                     </div>
-                    <div className="product-grid">{group.items.map(renderProductCard)}</div>
-                  </div>
+
+                    <div
+                      ref={(el) => {
+                        railRefs.current[group.id] = el;
+                      }}
+                      className="product-rail"
+                      tabIndex={0}
+                      aria-label={`Lista horizontal de ${group.name}`}
+                    >
+                      {group.items.length > 0
+                        ? group.items.map(renderProductCard)
+                        : [1, 2, 3, 4].map((slot) => renderEmptySlot(`slot-${group.id}-${slot}`))}
+                    </div>
+                  </section>
                 ))}
               </div>
             ) : (
-              <div className="product-grid">{filteredProducts.map(renderProductCard)}</div>
+              <div className="product-rail" tabIndex={0} aria-label="Vitrine de peças">
+                {[1, 2, 3, 4].map((slot) => renderEmptySlot(`slot-default-${slot}`))}
+              </div>
             )}
           </>
         )}
