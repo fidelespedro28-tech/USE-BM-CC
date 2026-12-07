@@ -1,11 +1,20 @@
 import { useEffect, useRef } from 'react';
 
-interface WebNode {
-  bx: number;
-  by: number;
-  bz: number;
-  phase: number;
+interface MeshVertex {
+  u: number;
+  v: number;
+  ring: number;
+  spoke: number;
   isGold: boolean;
+}
+
+interface ProjectedPoint {
+  x: number;
+  y: number;
+  z: number;
+  scale: number;
+  isGold: boolean;
+  shimmer: number;
 }
 
 export function Hero3DBackground() {
@@ -15,273 +24,227 @@ export function Hero3DBackground() {
     const container = containerRef.current;
     if (!container) return;
 
+    const canvas = document.createElement('canvas');
+    canvas.className = 'hero__webgl-canvas';
+    const ctx = canvas.getContext('2d');
+    if (!ctx) return;
+
+    container.appendChild(canvas);
+
+    const prefersReduced =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(prefers-reduced-motion: reduce)').matches;
+    const hasFinePointer =
+      typeof window.matchMedia === 'function' &&
+      window.matchMedia('(pointer: fine)').matches;
+
+    let width = container.clientWidth || window.innerWidth;
+    let height = container.clientHeight || 680;
+    let isMobile = width < 768;
+
+    const updateSize = () => {
+      width = container.clientWidth || window.innerWidth;
+      height = container.clientHeight || 680;
+      isMobile = width < 768;
+      const dpr = Math.min(window.devicePixelRatio || 1, isMobile ? 1.5 : 2);
+      canvas.width = Math.max(1, Math.floor(width * dpr));
+      canvas.height = Math.max(1, Math.floor(height * dpr));
+      ctx.setTransform(dpr, 0, 0, dpr, 0, 0);
+    };
+
+    updateSize();
+
+    // Malha paramétrica 3D inspirada no efeito Prismatic (teia curva geométrica)
+    const rings = isMobile ? 11 : 16;
+    const spokes = isMobile ? 22 : 30;
+    const vertices: MeshVertex[] = [];
+    const edges: [number, number, boolean][] = [];
+
+    for (let r = 0; r < rings; r += 1) {
+      const u = (r + 1) / rings;
+      for (let s = 0; s < spokes; s += 1) {
+        const v = (s / spokes) * Math.PI * 2;
+        vertices.push({
+          u,
+          v,
+          ring: r,
+          spoke: s,
+          isGold: (r + s) % 3 === 0,
+        });
+      }
+    }
+
+    const idxAt = (r: number, s: number) => r * spokes + ((s + spokes) % spokes);
+
+    for (let r = 0; r < rings; r += 1) {
+      for (let s = 0; s < spokes; s += 1) {
+        const curr = idxAt(r, s);
+        // Fio circunferencial curvo
+        edges.push([curr, idxAt(r, s + 1), r % 2 === 0]);
+        if (r < rings - 1) {
+          // Fio radial com leve torção prismática
+          edges.push([curr, idxAt(r + 1, s), s % 3 === 0]);
+          if ((r + s) % 2 === 0) {
+            edges.push([curr, idxAt(r + 1, s + 1), true]);
+          }
+        }
+      }
+    }
+
+    let pointerX = 0;
+    let pointerY = 0;
+    let smoothX = 0;
+    let smoothY = 0;
+    let isVisible = !document.hidden;
     let disposed = false;
     let rafId = 0;
-    let cleanupFn: (() => void) | undefined;
 
-    void (async () => {
-      try {
-        const THREE = await import('three');
-        if (disposed || !container) return;
+    const onPointerMove = (e: PointerEvent) => {
+      if (!hasFinePointer || prefersReduced) return;
+      pointerX = (e.clientX / window.innerWidth - 0.5) * 0.42;
+      pointerY = (e.clientY / window.innerHeight - 0.5) * 0.3;
+    };
 
-        const prefersReduced =
-          typeof window.matchMedia === 'function' &&
-          window.matchMedia('(prefers-reduced-motion: reduce)').matches;
-        const hasFinePointer =
-          typeof window.matchMedia === 'function' &&
-          window.matchMedia('(pointer: fine)').matches;
+    const projected: ProjectedPoint[] = new Array(vertices.length);
 
-        const width = container.clientWidth || window.innerWidth;
-        const height = container.clientHeight || 680;
-        const isMobile = width < 768;
+    const renderFrame = (t: number) => {
+      ctx.fillStyle = '#050507';
+      ctx.fillRect(0, 0, width, height);
 
-        const scene = new THREE.Scene();
-        scene.background = new THREE.Color(0x050507);
+      const cx = width * 0.5;
+      const cy = height * 0.5;
+      const baseRadius = Math.min(width, height) * (isMobile ? 0.56 : 0.62);
+      const focal = isMobile ? 540 : 680;
 
-        const camera = new THREE.PerspectiveCamera(46, width / height, 0.1, 100);
-        camera.position.set(0, 0, isMobile ? 8.2 : 6.8);
+      smoothX += (pointerX - smoothX) * 0.05;
+      smoothY += (pointerY - smoothY) * 0.05;
 
-        const renderer = new THREE.WebGLRenderer({
-          antialias: true,
-          powerPreference: 'high-performance',
-        });
-        renderer.setPixelRatio(Math.min(window.devicePixelRatio || 1, 1.75));
-        renderer.setSize(width, height, false);
-        renderer.domElement.className = 'hero__webgl-canvas';
-        container.appendChild(renderer.domElement);
+      const rotX = -0.52 + Math.sin(t * 0.22) * 0.08 - smoothY * 0.4;
+      const rotY = Math.sin(t * 0.16) * 0.14 + smoothX * 0.5;
+      const cosX = Math.cos(rotX);
+      const sinX = Math.sin(rotX);
+      const cosY = Math.cos(rotY);
+      const sinY = Math.sin(rotY);
 
-        const webGroup = new THREE.Group();
-        scene.add(webGroup);
+      for (let i = 0; i < vertices.length; i += 1) {
+        const vert = vertices[i];
+        const twist = vert.u * 0.72 + Math.sin(t * 0.35 + vert.u * 3.1) * 0.14;
+        const angle = vert.v + twist;
 
-        // Construção da teia geométrica radial/tensa em 3D (anéis concêntricos + meridianos + diagonais)
-        const rings = isMobile ? 5 : 7;
-        const spokes = isMobile ? 14 : 20;
-        const nodes: WebNode[] = [];
-        const edges: [number, number][] = [];
+        // Forma prismática fluida com profundidade curva
+        const radius = vert.u * baseRadius * (1 + 0.08 * Math.sin(vert.v * 3 + t * 0.5));
+        const px = Math.cos(angle) * radius * 1.24;
+        const py = Math.sin(angle) * radius * 0.92;
+        const pz =
+          Math.sin(vert.u * Math.PI * 1.5 - t * 0.55) * (isMobile ? 95 : 135) +
+          Math.cos(vert.v * 3 + t * 0.4) * 42 -
+          (1 - vert.u) * 85;
 
-        // Centro
-        nodes.push({ bx: 0, by: 0, bz: 0.4, phase: 0, isGold: true });
+        // Rotação Y depois X
+        const x1 = px * cosY - pz * sinY;
+        const z1 = px * sinY + pz * cosY;
+        const y2 = py * cosX - z1 * sinX;
+        const z2 = py * sinX + z1 * cosX;
 
-        for (let r = 1; r <= rings; r += 1) {
-          const radius = r * (isMobile ? 0.85 : 0.92);
-          const zDepth = -r * 0.26;
-          for (let s = 0; s < spokes; s += 1) {
-            const angle = (s / spokes) * Math.PI * 2 + (r % 2 === 0 ? Math.PI / spokes : 0);
-            const bx = Math.cos(angle) * radius * 1.28;
-            const by = Math.sin(angle) * radius * 0.88;
-            const bz = zDepth + Math.sin(angle * 3 + r) * 0.18;
-            nodes.push({
-              bx,
-              by,
-              bz,
-              phase: r * 0.55 + s * 0.35,
-              isGold: (r + s) % 3 === 0,
-            });
-          }
-        }
+        const zCam = z2 + focal + 120;
+        const scale = focal / Math.max(120, zCam);
 
-        const idxAt = (r: number, s: number) => 1 + (r - 1) * spokes + ((s + spokes) % spokes);
-
-        for (let r = 1; r <= rings; r += 1) {
-          for (let s = 0; s < spokes; s += 1) {
-            const curr = idxAt(r, s);
-            // Fio circunferencial (anel tenso)
-            edges.push([curr, idxAt(r, s + 1)]);
-            // Fio radial ligando ao anel interno ou ao centro
-            if (r === 1) {
-              edges.push([0, curr]);
-            } else {
-              edges.push([curr, idxAt(r - 1, s)]);
-              // Fio diagonal sutil para formar malha geométrica facetada
-              if (s % 2 === 0) {
-                edges.push([curr, idxAt(r - 1, s + 1)]);
-              }
-            }
-          }
-        }
-
-        const linePositions = new Float32Array(edges.length * 2 * 3);
-        const lineColors = new Float32Array(edges.length * 2 * 3);
-        const lineGeo = new THREE.BufferGeometry();
-        lineGeo.setAttribute('position', new THREE.BufferAttribute(linePositions, 3));
-        lineGeo.setAttribute('color', new THREE.BufferAttribute(lineColors, 3));
-
-        const lineMat = new THREE.LineBasicMaterial({
-          vertexColors: true,
-          transparent: true,
-          opacity: 0.65,
-        });
-        const webLines = new THREE.LineSegments(lineGeo, lineMat);
-        webGroup.add(webLines);
-
-        // Nós luminosos nos cruzamentos da teia
-        const nodePositions = new Float32Array(nodes.length * 3);
-        const nodeColors = new Float32Array(nodes.length * 3);
-        const nodeGeo = new THREE.BufferGeometry();
-        nodeGeo.setAttribute('position', new THREE.BufferAttribute(nodePositions, 3));
-        nodeGeo.setAttribute('color', new THREE.BufferAttribute(nodeColors, 3));
-
-        const nodeMat = new THREE.PointsMaterial({
-          size: isMobile ? 0.058 : 0.054,
-          vertexColors: true,
-          transparent: true,
-          opacity: 0.88,
-        });
-        const webNodes = new THREE.Points(nodeGeo, nodeMat);
-        webGroup.add(webNodes);
-
-        const goldColor = new THREE.Color(0xd9b864);
-        const whiteColor = new THREE.Color(0xe6e6ea);
-        const currentCoords = new Float32Array(nodes.length * 3);
-
-        const updateWeb = (t: number) => {
-          for (let i = 0; i < nodes.length; i += 1) {
-            const n = nodes[i];
-            const waveZ = Math.sin(t * 0.75 + n.phase) * 0.22;
-            const waveX = Math.cos(t * 0.45 + n.phase) * 0.04;
-            const waveY = Math.sin(t * 0.45 + n.phase) * 0.04;
-
-            const x = n.bx + waveX;
-            const y = n.by + waveY;
-            const z = n.bz + waveZ;
-
-            currentCoords[i * 3] = x;
-            currentCoords[i * 3 + 1] = y;
-            currentCoords[i * 3 + 2] = z;
-
-            nodePositions[i * 3] = x;
-            nodePositions[i * 3 + 1] = y;
-            nodePositions[i * 3 + 2] = z;
-
-            const pulse = 0.55 + 0.45 * Math.sin(t * 1.1 + n.phase);
-            const c = n.isGold ? goldColor : whiteColor;
-            nodeColors[i * 3] = c.r * pulse;
-            nodeColors[i * 3 + 1] = c.g * pulse;
-            nodeColors[i * 3 + 2] = c.b * pulse;
-          }
-
-          for (let e = 0; e < edges.length; e += 1) {
-            const [a, b] = edges[e];
-            const base = e * 6;
-
-            linePositions[base] = currentCoords[a * 3];
-            linePositions[base + 1] = currentCoords[a * 3 + 1];
-            linePositions[base + 2] = currentCoords[a * 3 + 2];
-            linePositions[base + 3] = currentCoords[b * 3];
-            linePositions[base + 4] = currentCoords[b * 3 + 1];
-            linePositions[base + 5] = currentCoords[b * 3 + 2];
-
-            const shimmer = 0.42 + 0.58 * (0.5 + 0.5 * Math.sin(t * 0.9 - (nodes[a].phase + nodes[b].phase) * 0.5));
-            const ca = nodes[a].isGold ? goldColor : whiteColor;
-            const cb = nodes[b].isGold ? goldColor : whiteColor;
-
-            lineColors[base] = ca.r * shimmer;
-            lineColors[base + 1] = ca.g * shimmer;
-            lineColors[base + 2] = ca.b * shimmer;
-            lineColors[base + 3] = cb.r * shimmer;
-            lineColors[base + 4] = cb.g * shimmer;
-            lineColors[base + 5] = cb.b * shimmer;
-          }
-
-          lineGeo.attributes.position.needsUpdate = true;
-          lineGeo.attributes.color.needsUpdate = true;
-          nodeGeo.attributes.position.needsUpdate = true;
-          nodeGeo.attributes.color.needsUpdate = true;
+        projected[i] = {
+          x: cx + x1 * scale,
+          y: cy + y2 * scale,
+          z: z2,
+          scale,
+          isGold: vert.isGold,
+          shimmer: 0.45 + 0.55 * Math.sin(t * 1.15 - vert.u * 4.2 + vert.v * 2),
         };
-
-        let targetRx = -0.14;
-        let targetRy = 0.06;
-        let isVisible = !document.hidden;
-
-        const onPointerMove = (e: PointerEvent) => {
-          if (!hasFinePointer || prefersReduced) return;
-          const nx = e.clientX / window.innerWidth - 0.5;
-          const ny = e.clientY / window.innerHeight - 0.5;
-          targetRy = 0.06 + nx * 0.22;
-          targetRx = -0.14 - ny * 0.16;
-        };
-
-        webGroup.rotation.set(targetRx, targetRy, 0);
-        updateWeb(0);
-        renderer.render(scene, camera);
-
-        const clock = new THREE.Clock();
-
-        const animate = () => {
-          if (disposed) return;
-          rafId = window.requestAnimationFrame(animate);
-          if (!isVisible) return;
-
-          const t = clock.getElapsedTime();
-          updateWeb(t);
-
-          webGroup.rotation.z = Math.sin(t * 0.18) * 0.04;
-          if (hasFinePointer) {
-            webGroup.rotation.x += (targetRx - webGroup.rotation.x) * 0.04;
-            webGroup.rotation.y += (targetRy - webGroup.rotation.y) * 0.04;
-          }
-
-          renderer.render(scene, camera);
-        };
-
-        if (!prefersReduced) {
-          rafId = window.requestAnimationFrame(animate);
-        }
-
-        const handleResize = () => {
-          if (!container) return;
-          const w = container.clientWidth || window.innerWidth;
-          const h = container.clientHeight || 680;
-          camera.aspect = w / Math.max(1, h);
-          camera.position.z = w < 768 ? 8.2 : 6.8;
-          camera.updateProjectionMatrix();
-          renderer.setSize(w, h, false);
-          if (prefersReduced) renderer.render(scene, camera);
-        };
-
-        const resizeObs = new ResizeObserver(handleResize);
-        resizeObs.observe(container);
-
-        const intersectObs = new IntersectionObserver(
-          (entries) => {
-            isVisible = (entries[0]?.isIntersecting ?? true) && !document.hidden;
-          },
-          { threshold: 0.05 }
-        );
-        intersectObs.observe(container);
-
-        const onVisibility = () => {
-          isVisible = !document.hidden;
-        };
-        document.addEventListener('visibilitychange', onVisibility);
-
-        if (hasFinePointer && !prefersReduced) {
-          window.addEventListener('pointermove', onPointerMove, { passive: true });
-        }
-
-        cleanupFn = () => {
-          if (rafId) window.cancelAnimationFrame(rafId);
-          resizeObs.disconnect();
-          intersectObs.disconnect();
-          document.removeEventListener('visibilitychange', onVisibility);
-          window.removeEventListener('pointermove', onPointerMove);
-          lineGeo.dispose();
-          lineMat.dispose();
-          nodeGeo.dispose();
-          nodeMat.dispose();
-          renderer.dispose();
-          if (renderer.domElement.parentNode === container) {
-            container.removeChild(renderer.domElement);
-          }
-        };
-      } catch {
-        // Fallback silencioso para o fundo obsidiana CSS caso WebGL falhe
       }
-    })();
+
+      // Desenha fios da teia prismática
+      ctx.lineCap = 'round';
+      for (let e = 0; e < edges.length; e += 1) {
+        const [aIdx, bIdx, goldHint] = edges[e];
+        const a = projected[aIdx];
+        const b = projected[bIdx];
+
+        const depthFactor = Math.max(0.1, Math.min(1, ((a.scale + b.scale) * 0.5 - 0.55) * 1.35));
+        const light = (a.shimmer + b.shimmer) * 0.5;
+        const alpha = depthFactor * (0.12 + light * 0.24);
+
+        ctx.beginPath();
+        ctx.moveTo(a.x, a.y);
+        ctx.lineTo(b.x, b.y);
+        ctx.lineWidth = Math.max(0.45, depthFactor * 1.05);
+        ctx.strokeStyle = goldHint
+          ? `rgba(216, 180, 96, ${alpha.toFixed(3)})`
+          : `rgba(244, 244, 248, ${(alpha * 0.72).toFixed(3)})`;
+        ctx.stroke();
+      }
+
+      // Desenha nós luminosos sutis nos cruzamentos frontais
+      for (let i = 0; i < projected.length; i += 1) {
+        const p = projected[i];
+        if (p.scale < 0.78) continue;
+        const nodeAlpha = Math.min(0.72, (p.scale - 0.75) * 1.4 * p.shimmer);
+        if (nodeAlpha <= 0.05) continue;
+
+        ctx.beginPath();
+        ctx.arc(p.x, p.y, p.isGold ? 1.55 : 1.15, 0, Math.PI * 2);
+        ctx.fillStyle = p.isGold
+          ? `rgba(231, 207, 139, ${nodeAlpha.toFixed(3)})`
+          : `rgba(250, 250, 252, ${(nodeAlpha * 0.75).toFixed(3)})`;
+        ctx.fill();
+      }
+    };
+
+    // Primeiro quadro estático imediato (garante visualização mesmo em reduced motion)
+    renderFrame(0.8);
+
+    const startTime = performance.now();
+    const loop = (now: number) => {
+      if (disposed) return;
+      rafId = window.requestAnimationFrame(loop);
+      if (!isVisible) return;
+      const elapsed = (now - startTime) * 0.001;
+      renderFrame(0.8 + elapsed);
+    };
+
+    if (!prefersReduced) {
+      rafId = window.requestAnimationFrame(loop);
+    }
+
+    const resizeObs = new ResizeObserver(() => {
+      updateSize();
+      if (prefersReduced) renderFrame(0.8);
+    });
+    resizeObs.observe(container);
+
+    const intersectObs = new IntersectionObserver(
+      (entries) => {
+        isVisible = (entries[0]?.isIntersecting ?? true) && !document.hidden;
+      },
+      { threshold: 0.05 }
+    );
+    intersectObs.observe(container);
+
+    const onVisibility = () => {
+      isVisible = !document.hidden;
+    };
+    document.addEventListener('visibilitychange', onVisibility);
+
+    if (hasFinePointer && !prefersReduced) {
+      window.addEventListener('pointermove', onPointerMove, { passive: true });
+    }
 
     return () => {
       disposed = true;
-      cleanupFn?.();
+      if (rafId) window.cancelAnimationFrame(rafId);
+      resizeObs.disconnect();
+      intersectObs.disconnect();
+      document.removeEventListener('visibilitychange', onVisibility);
+      window.removeEventListener('pointermove', onPointerMove);
+      if (canvas.parentNode === container) {
+        container.removeChild(canvas);
+      }
     };
   }, []);
 
