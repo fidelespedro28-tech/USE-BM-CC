@@ -112,7 +112,7 @@ a {
   background: linear-gradient(
     to bottom,
     transparent 0%,
-    rgba(201, 162, 77, 0.08) 45%,
+    rgba(255, 255, 255, 0.025) 48%,
     transparent 100%
   );
   pointer-events: none;
@@ -123,20 +123,29 @@ a {
   background: linear-gradient(
     to bottom,
     transparent 0%,
-    rgba(250, 250, 250, 0.045) 48%,
+    rgba(250, 250, 250, 0.03) 48%,
     transparent 100%
   );
 }
 
 .section--catalog {
-  padding-top: clamp(24px, 4vw, 48px);
+  padding-top: clamp(20px, 3vw, 36px);
 }
 
 .section--catalog::before {
   background: linear-gradient(
     to bottom,
     transparent 0%,
-    rgba(201, 162, 77, 0.07) 50%,
+    rgba(255, 255, 255, 0.028) 50%,
+    transparent 100%
+  );
+}
+
+#duvidas::before {
+  background: linear-gradient(
+    to bottom,
+    transparent 0%,
+    rgba(201, 162, 77, 0.055) 50%,
     transparent 100%
   );
 }
@@ -356,14 +365,14 @@ a {
   cursor: pointer;
 }
 
-/* Hero de Presença */
+/* Hero de Catálogo */
 .hero {
   position: relative;
   isolation: isolate;
   overflow: hidden;
-  padding-top: calc(var(--header-height) + 48px);
-  padding-bottom: clamp(56px, 8vw, 96px);
-  min-height: 76svh;
+  padding-top: calc(var(--header-height) + 34px);
+  padding-bottom: clamp(32px, 5vw, 56px);
+  min-height: 54svh;
   display: grid;
   place-items: center;
   text-align: center;
@@ -419,8 +428,6 @@ a {
   --rx: 0deg;
   --ry: 0deg;
   position: relative;
-  width: 148px;
-  height: 148px;
   display: grid;
   place-items: center;
   transform: perspective(900px) rotateX(var(--rx)) rotateY(var(--ry));
@@ -428,53 +435,24 @@ a {
   transition: transform 0.35s cubic-bezier(0.16, 1, 0.3, 1);
 }
 
-.hero__3d-ring {
-  position: absolute;
-  inset: 0;
-  border-radius: 50%;
-  pointer-events: none;
-}
-
-.hero__3d-ring--outer {
-  border: 1px solid rgba(201, 162, 77, 0.24);
-  transform: translateZ(-18px) scale(1.06);
-}
-
-.hero__3d-ring--inner {
-  inset: 10px;
-  border: 1px solid rgba(250, 250, 250, 0.14);
-  transform: translateZ(10px);
-}
-
-.hero__monogram {
+.hero__logo {
   position: relative;
-  width: 112px;
-  height: 112px;
-  border-radius: 50%;
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  justify-content: center;
-  gap: 2px;
-  background: radial-gradient(circle at 32% 28%, rgba(255, 255, 255, 0.08), rgba(9, 9, 11, 0.96) 72%);
-  border: 1px solid var(--edge-gold);
-  box-shadow: 0 28px 56px -18px var(--glow), inset 0 1px 0 rgba(250, 250, 250, 0.14);
-  transform: translateZ(26px);
+  z-index: 2;
+  width: 152px;
+  height: 152px;
+  border-radius: 22px;
+  object-fit: contain;
+  background: #000000;
+  padding: 6px;
+  border: 1px solid rgba(201, 162, 77, 0.36);
+  box-shadow: 0 24px 48px -18px rgba(201, 162, 77, 0.28), inset 0 1px 0 rgba(250, 250, 250, 0.14);
 }
 
-.hero__monogram span {
-  font-size: 0.68rem;
-  letter-spacing: 0.28em;
-  color: var(--brand-300);
-  font-weight: 600;
-}
-
-.hero__monogram strong {
-  font-family: var(--ff-display);
-  font-size: 1.45rem;
-  letter-spacing: 0.14em;
-  font-weight: 800;
-  color: var(--paper);
+@media (max-width: 640px) {
+  .hero__logo {
+    width: 128px;
+    height: 128px;
+  }
 }
 
 @media (prefers-reduced-motion: reduce) {
@@ -496,10 +474,10 @@ a {
 .hero__title {
   margin: 0;
   font-family: var(--ff-display);
-  font-size: var(--fs-display);
+  font-size: clamp(1.85rem, 4vw, 2.85rem);
   font-weight: 700;
-  letter-spacing: -0.035em;
-  line-height: 1.05;
+  letter-spacing: -0.03em;
+  line-height: 1.08;
 }
 
 .hero__title span {
@@ -808,6 +786,46 @@ a {
 
 .product-card:hover .product-card__media img {
   transform: scale(1.04);
+}
+
+.product-card--empty {
+  border-style: dashed;
+  border-color: rgba(250, 250, 250, 0.14);
+  background: linear-gradient(180deg, rgba(255, 255, 255, 0.018) 0%, rgba(9, 9, 12, 0.88) 100%);
+  pointer-events: none;
+}
+
+.product-card__media--empty {
+  cursor: default;
+  background: radial-gradient(circle at 50% 45%, rgba(255, 255, 255, 0.03), #08080b 75%);
+}
+
+.product-card__empty-note {
+  margin: 4px 0 0;
+  font-size: 0.82rem;
+  color: var(--paper-subtle);
+}
+
+.empty-status-line {
+  width: min(100%, 760px);
+  margin: 0 auto;
+  padding: 12px 18px;
+  border-radius: 999px;
+  border: 1px solid rgba(250, 250, 250, 0.12);
+  background: rgba(255, 255, 255, 0.02);
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 10px;
+  font-size: 0.88rem;
+  color: var(--paper-muted);
+}
+
+.empty-status-link {
+  color: var(--brand-300);
+  font-weight: 600;
+  white-space: nowrap;
 }
 
 .product-card__placeholder {

@@ -125,6 +125,23 @@ export function CatalogSection({
     );
   };
 
+  const renderEmptySlot = (slotKey: string) => (
+    <article key={slotKey} className="product-card product-card--empty">
+      <div className="product-card__media product-card__media--empty">
+        <div className="product-card__placeholder">
+          <span>USE BM</span>
+        </div>
+      </div>
+      <div className="product-card__body">
+        <span className="product-card__cat">Espaço reservado</span>
+        <h3 className="product-card__title" style={{ color: 'var(--paper-muted)' }}>
+          Aguardando cadastro
+        </h3>
+        <p className="product-card__empty-note">Peça disponível assim que publicada no painel.</p>
+      </div>
+    </article>
+  );
+
   return (
     <section id="catalogo" className="section section--catalog">
       <div className="container">
@@ -161,20 +178,38 @@ export function CatalogSection({
         )}
 
         {!loading && !error && products.length === 0 && (
-          <div className="state-surface">
-            <h3>
-              {isSupabaseConfigured
-                ? 'Catálogo em atualização'
-                : 'Catálogo aguardando conexão com o banco'}
-            </h3>
-            <p>
-              {isSupabaseConfigured
-                ? 'Ainda não há peças publicadas no painel administrativo. Fale com a USE BM no WhatsApp para consultar disponibilidade.'
-                : 'Nenhuma peça publicada neste ambiente ainda. Você pode falar diretamente com a loja pelo WhatsApp.'}
-            </p>
-            <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" className="btn-brand">
-              Consultar no WhatsApp
-            </a>
+          <div style={{ display: 'grid', gap: 28 }}>
+            <div className="empty-status-line" role="status">
+              <span>
+                {isSupabaseConfigured
+                  ? 'Catálogo em atualização — nenhuma peça publicada no momento.'
+                  : 'Catálogo aguardando conexão — exibindo estrutura de vitrine.'}
+              </span>
+              <a href={whatsappUrl} target="_blank" rel="noopener noreferrer" className="empty-status-link">
+                Consultar no WhatsApp
+              </a>
+            </div>
+
+            {categories.length > 0 ? (
+              <div className="category-groups">
+                {categories.slice(0, 3).map((cat) => (
+                  <div key={cat.id} className="category-group">
+                    <div className="category-group__head">
+                      <h3 className="category-group__title">{cat.name}</h3>
+                      <span className="category-group__count">Em atualização</span>
+                    </div>
+                    <div className="product-grid">
+                      {renderEmptySlot(`slot-${cat.id}-1`)}
+                      {renderEmptySlot(`slot-${cat.id}-2`)}
+                    </div>
+                  </div>
+                ))}
+              </div>
+            ) : (
+              <div className="product-grid">
+                {[1, 2, 3, 4].map((idx) => renderEmptySlot(`slot-empty-${idx}`))}
+              </div>
+            )}
           </div>
         )}
 

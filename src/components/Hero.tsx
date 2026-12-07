@@ -19,8 +19,8 @@ export function Hero({ whatsappUrl }: { whatsappUrl: string }) {
     const nx = (e.clientX - rect.left) / rect.width - 0.5;
     const ny = (e.clientY - rect.top) / rect.height - 0.5;
 
-    stageRef.current.style.setProperty('--rx', `${(-ny * 7).toFixed(2)}deg`);
-    stageRef.current.style.setProperty('--ry', `${(nx * 9).toFixed(2)}deg`);
+    stageRef.current.style.setProperty('--rx', `${(-ny * 6).toFixed(2)}deg`);
+    stageRef.current.style.setProperty('--ry', `${(nx * 8).toFixed(2)}deg`);
   };
 
   const handlePointerLeave = () => {
@@ -41,18 +41,19 @@ export function Hero({ whatsappUrl }: { whatsappUrl: string }) {
 
       <div className="hero__stack">
         <div ref={stageRef} className="hero__3d-stage">
-          <div className="hero__3d-ring hero__3d-ring--outer" aria-hidden="true" />
-          <div className="hero__3d-ring hero__3d-ring--inner" aria-hidden="true" />
-          <div className="hero__monogram" aria-label="USE BM">
-            <span>USE</span>
-            <strong>BM</strong>
-          </div>
+          <img
+            src="/logo-use-bm.jpg"
+            alt="USE BM — Moda Masculina"
+            className="hero__logo"
+            width={164}
+            height={164}
+          />
         </div>
 
-        <p className="hero__eyebrow">BM | Moda Masculina · Varejo</p>
+        <p className="hero__eyebrow">USE BM · Moda Masculina · Varejo</p>
 
         <h1 className="hero__title">
-          Presença masculina em <span>cada escolha.</span>
+          Catálogo oficial <span>de peças.</span>
         </h1>
 
         <p className="hero__sub">
@@ -61,8 +62,8 @@ export function Hero({ whatsappUrl }: { whatsappUrl: string }) {
 
         <div className="hero__actions">
           <a href="#catalogo" className="btn-brand">
-            <span>Explorar catálogo</span>
-            <ArrowDown size={18} />
+            <span>Ver catálogo</span>
+            <ArrowDown size={17} />
           </a>
           <a
             href={whatsappUrl}
@@ -73,10 +74,6 @@ export function Hero({ whatsappUrl }: { whatsappUrl: string }) {
             Compre aqui pelo WhatsApp
           </a>
         </div>
-
-        <p className="hero__micro">
-          Atendimento direto com a loja para confirmar peças, frete e envio.
-        </p>
       </div>
     </section>
   );
